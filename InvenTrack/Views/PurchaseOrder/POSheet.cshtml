@@ -1,0 +1,345 @@
+﻿@model InvenTrack.Models.PurchaseOrder.POSheetModel
+
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewBag.Title = "Purchase Order Sheet";
+}
+
+<style>
+
+    .po-container {
+        width: 100%;
+        padding: 15px;
+        background: #fff;
+    }
+
+    .po-header {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+
+        .po-header h2 {
+            margin: 0;
+        }
+
+    .info-table {
+        width: 100%;
+        margin-bottom: 20px;
+    }
+
+        .info-table td {
+            vertical-align: top;
+            padding: 5px;
+        }
+
+    .detail-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+        .detail-table th,
+        .detail-table td {
+            border: 1px solid #000;
+            padding: 6px;
+        }
+
+        .detail-table th {
+            background: #efefef;
+        }
+
+    .signature-table {
+        width: 100%;
+        margin-top: 60px;
+    }
+
+        .signature-table td {
+            text-align: center;
+            width: 33%;
+        }
+
+    .print-btn {
+        margin-bottom: 20px;
+    }
+
+    @@media print {
+
+        .print-btn {
+            display: none;
+        }
+    }
+</style>
+
+<div class="po-container">
+
+    <button class="btn btn-primary print-btn"
+            onclick="window.print();">
+        Print
+    </button>
+
+    @Html.Partial("_PrintHeader", "Purchase Order")
+
+    <div class="po-header">
+
+        <h3>PURCHASE ORDER No : @Model.PONO</h3>
+
+    </div>
+
+    <table class="info-table">
+
+        <tr>
+
+            <!-- LEFT -->
+
+            <td width="50%">
+
+                <b>Company Information</b>
+
+                <hr />
+
+                <table>
+
+                    <tr>
+                        <td><b>Company :</b></td>
+                        <td>@Model.CompanyName</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Address :</b></td>
+                        <td>@Model.CompanyAddress</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Created By :</b></td>
+                        <td>@Model.CreatedBy</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Date :</b></td>
+                        <td>
+                            @Model.PODate.ToString("dd-MMM-yyyy")
+                        </td>
+                    </tr>
+
+                </table>
+
+            </td>
+
+            <!-- RIGHT -->
+
+            <td width="50%">
+
+                <b>Supplier Information</b>
+
+                <hr />
+
+                <table>
+
+                    <tr>
+                        <td><b>Supplier :</b></td>
+                        <td>@Model.SupplierName</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Address :</b></td>
+                        <td>@Model.SupplierAddress</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>PO No :</b></td>
+                        <td>@Model.PONO</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>PO Date :</b></td>
+                        <td>
+                            @Model.PODate.ToString("dd-MMM-yyyy")
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Currency :</b></td>
+                        <td>@Model.Currency</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Payment Term :</b></td>
+                        <td>@Model.PaymentTerm</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>Payment Mode :</b></td>
+                        <td>@Model.PaymentMode</td>
+                    </tr>
+
+                    <tr>
+                        <td><b>PO Type :</b></td>
+                        <td>@Model.POType</td>
+                    </tr>
+
+                </table>
+
+            </td>
+
+        </tr>
+
+    </table>
+
+    <table class="detail-table">
+
+        <thead>
+
+            <tr>
+
+                <th width="5%">
+                    SL
+                </th>
+
+                <th width="40%">
+                    Item Name
+                </th>
+
+                <th width="10%">
+                    Unit
+                </th>
+
+                <th width="10%">
+                    Qty
+                </th>
+
+                <th width="15%">
+                    Rate
+                </th>
+
+                <th width="20%">
+                    Amount
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            @{
+                int sl = 1;
+                decimal grandTotal = 0;
+            }
+
+            @foreach (var item in Model.Details)
+            {
+                grandTotal += item.Amount;
+
+                <tr>
+
+                    <td>@sl</td>
+
+                    <td>@item.ItemName</td>
+
+                    <td>@item.Unit</td>
+
+                    <td style="text-align:right">
+                        @item.POQty
+                    </td>
+
+                    <td style="text-align:right">
+                        @item.Rate.ToString("N2")
+                    </td>
+
+                    <td style="text-align:right">
+                        @item.Amount.ToString("N2")
+                    </td>
+
+                </tr>
+
+                sl++;
+            }
+
+        </tbody>
+
+        <tfoot>
+
+            <tr>
+
+                <td colspan="5"
+                    align="right">
+
+                    <b>Grand Total</b>
+
+                </td>
+
+                <td align="right">
+
+                    <b>
+                        @grandTotal.ToString("N2")
+                    </b>
+
+                </td>
+
+            </tr>
+
+        </tfoot>
+
+    </table>
+
+    <br />
+
+    <table width="100%">
+
+        <tr>
+
+            <td>
+                <b>Remarks :</b>
+                @Model.Remarks
+            </td>
+
+        </tr>
+
+    </table>
+
+    <table class="signature-table">
+
+        <tr>
+
+            <td>
+
+                ______________________
+
+                <br />
+
+                Prepared By
+
+                <br />
+
+                @Model.CreatedBy
+
+            </td>
+
+            <td>
+
+                ______________________
+
+                <br />
+
+                Approved By
+
+                <br />
+
+                @Model.ApprovalName
+
+            </td>
+
+            <td>
+
+                ______________________
+
+                <br />
+
+                Supplier Signature
+
+            </td>
+
+        </tr>
+
+    </table>
+
+</div>

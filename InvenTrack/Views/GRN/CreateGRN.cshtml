@@ -1,0 +1,434 @@
+﻿@model InvenTrack.Models.GRN.GRNCreateModel
+
+
+@{
+    ViewBag.Title = "Create GRN";
+}
+
+@using (Html.BeginForm(
+    "SaveGRN",
+    "GRN",
+    FormMethod.Post))
+{
+
+    <h2>
+
+
+        Goods Receive Note
+
+        @Html.HiddenFor(
+        m => m.SupplierPrefix,
+        new
+        {
+            id = "hdnSupplierPrefix"
+        })
+    </h2>
+    @Html.HiddenFor(m => m.POID)
+
+    @Html.HiddenFor(m => m.SupplierID)
+
+    @Html.HiddenFor(m => m.WarehouseID)
+
+    @Html.HiddenFor(m => m.SupplierPrefix)
+    <div class="panel panel-primary">
+
+
+        <div class="panel-heading">
+
+            GRN Information
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="row">
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        GRN No
+
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.GRNNo,
+
+                        new
+                        {
+                            @class =
+                            "form-control",
+
+                            @readonly =
+                            "readonly"
+                        })
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        GRN Date
+
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.GRNDate,
+
+                        "{0:yyyy-MM-dd}",
+
+                        new
+                        {
+                            @class =
+                            "form-control",
+
+                            type =
+                            "date"
+                        })
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        Vehicle No
+
+                    </label>
+
+
+                    @Html.TextBoxFor(
+        m => m.VehicleNo,
+        new { @class = "form-control" })
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        Challan No
+
+                    </label>
+
+                    @Html.TextBoxFor(
+        m => m.ChallanNo,
+        new { @class = "form-control" })
+
+
+
+                </div>
+
+            </div>
+
+            <br />
+
+            <div class="row">
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        PO No
+
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.PONo,
+
+                        new
+                        {
+                            @class =
+                            "form-control",
+
+                            @readonly =
+                            "readonly"
+                        })
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <label>
+
+                        PO Date
+
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.PODate,
+
+                        "{0:yyyy-MM-dd}",
+
+                        new
+                        {
+                            @class =
+                            "form-control",
+
+                            @readonly =
+                            "readonly"
+                        })
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label>
+
+                        Supplier
+
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.SupplierName,
+
+                        new
+                        {
+                            @class =
+                            "form-control",
+
+                            @readonly =
+                            "readonly"
+                        })
+
+                </div>
+                <div class="row">
+
+                    <div class="col-md-4">
+
+                        <label>
+                            Invoice No
+                        </label>
+
+                        @Html.TextBoxFor(
+                            m => m.InvoiceNo,
+                            new
+                            {
+                                @class = "form-control"
+                            })
+
+                    </div>
+
+                    <div class="col-md-8">
+
+                        <label>
+                            Remarks
+                        </label>
+
+                        @Html.TextBoxFor(
+                            m => m.Remarks,
+                            new
+                            {
+                                @class = "form-control"
+                            })
+
+                    </div>
+
+                </div>
+
+
+            </div>
+
+        </div>
+
+
+    </div>
+
+    <div class="panel panel-default">
+
+
+        <div class="panel-heading">
+
+            Item Details
+
+        </div>
+
+        <div class="panel-body">
+
+            <table class="table table-bordered">
+
+                <thead>
+
+                    <tr>
+
+                        <th>Item</th>
+
+                        <th>Unit</th>
+
+                        <th>PO Qty</th>
+
+                        <th>Received Qty</th>
+
+                        <th>Balance Qty</th>
+
+                        <th>Receive Qty</th>
+
+                        <th>Lot No</th>
+
+                        <th>Batch No</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    @for (int i = 0; i < Model.Details.Count; i++)
+                    {
+                        <tr>
+
+                            <td>
+                                @Model.Details[i].ItemName
+
+                                @Html.HiddenFor(
+                                    m => m.Details[i].PODetailID)
+
+                                @Html.HiddenFor(
+                                    m => m.Details[i].ItemID)
+
+                                @Html.HiddenFor(
+                                    m => m.Details[i].UnitID)
+                            </td>
+
+                            <td>
+                                @Model.Details[i].UnitName
+                            </td>
+
+                            <td align="right">
+                                @Model.Details[i].POQty.ToString("#,##0.00")
+                            </td>
+
+                            <td align="right">
+                                @Model.Details[i].PreviousReceivedQty.ToString("#,##0.00")
+                            </td>
+
+                            <td align="right" class="BalanceQty">
+                                @Model.Details[i].BalanceQty.ToString("#,##0.00")
+                            </td>
+
+                            <td>
+                                @Html.TextBoxFor(
+                                    m => m.Details[i].ReceiveQty,
+                                    new
+                                    {
+                                        @class = "form-control ReceiveQty"
+                                    })
+                            </td>
+
+                            <td>
+                                @Html.TextBoxFor(
+                                    m => m.Details[i].LotNo,
+                                    new
+                                    {
+                                        @class = "form-control LotNo",
+                                        @readonly = "readonly"
+                                    })
+                            </td>
+
+                            <td>
+                                @Html.TextBoxFor(
+                                    m => m.Details[i].BatchNo,
+                                    new
+                                    {
+                                        @class = "form-control BatchNo"
+                                    })
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+    </div>
+    <button type="submit"
+            class="btn btn-success">
+        Save GRN
+    </button>
+
+    <a class="btn btn-default"
+       href="@Url.Action(
+        "PendingPOForGRN",
+        "GRN")">
+        Back
+    </a>
+
+}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+
+    document.addEventListener(
+        "input",
+        function (e) {
+            if (
+                e.target.classList.contains(
+                    "BatchNo")) {
+                var prefix =
+                    document
+                        .getElementById(
+                            "hdnSupplierPrefix")
+                        .value;
+
+                var batch =
+                    e.target.value;
+
+                var row =
+                    e.target.closest("tr");
+
+                var lotBox =
+                    row.querySelector(
+                        ".LotNo");
+
+                lotBox.value =
+                    prefix +
+                    "-" +
+                    batch;
+            }
+        });
+
+</script>
+
+<script>
+
+    document.addEventListener(
+        "change",
+        function (e) {
+            if (
+                e.target.classList.contains(
+                    "ReceiveQty")) {
+                var row =
+                    e.target.closest("tr");
+
+                var balance =
+                    parseFloat(
+                        row.querySelector(
+                            ".BalanceQty")
+                            .innerText) || 0;
+
+                var receive =
+                    parseFloat(
+                        e.target.value) || 0;
+
+                if (receive > balance) {
+                    alert(
+                        "Receive Qty cannot exceed Balance Qty");
+
+                    e.target.value =
+                        balance;
+                }
+
+                if (receive < 0) {
+                    alert(
+                        "Invalid Qty");
+
+                    e.target.value = "";
+                }
+            }
+        });
+
+</script>

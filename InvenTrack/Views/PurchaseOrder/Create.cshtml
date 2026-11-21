@@ -1,0 +1,256 @@
+﻿
+@model InvenTrack.Models.PurchaseOrder.POCreateModel
+
+@{
+    ViewBag.Title = "Purchase Order Selection";
+}
+
+
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+
+<h2>
+    Purchase Order Selection
+</h2>
+@if (TempData["msg"] != null)
+{
+    <div class="alert alert-danger">
+        @TempData["msg"]
+    </div>
+}
+
+@using (Html.BeginForm(
+    "POCreation",
+    "PurchaseOrder",
+    FormMethod.Post))
+{
+
+    <table class="table table-bordered table-striped">
+
+        <thead>
+
+            <tr style="background:#d9edf7">
+
+                <th style="width:80px">
+
+                    <input type="checkbox"
+                           id="selectAll" />
+
+                    <br />
+
+                    All
+
+                </th>
+
+                <th>
+                    Req No
+                </th>
+
+                <th>
+                    Date
+                </th>
+
+                <th>
+                    Warehouse
+                </th>
+
+                <th>
+                    Item
+                </th>
+
+                <th>
+                    Unit
+                </th>
+
+                <th>
+                    Balance Qty
+                </th>
+
+                <th>
+                    PO Qty
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            @for (int i = 0;
+                i < Model.PODetails.Count;
+                i++)
+            {
+                <tr>
+
+                    <td align="center">
+
+                        <input type="checkbox"
+                               class="item-checkbox"
+                               name="selectedItems"
+                               value="@Model.PODetails[i].ReqDetailID" />
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i].ReqDetailID)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i].ReqNo)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqNo)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqDetailID)
+                        @Html.HiddenFor(
+                            m => m.PODetails[i].ReqDate)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i].WarehouseName)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .ReqDate
+                        .ToString("dd-MMM-yyyy"))
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .WarehouseName)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .ItemName)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ItemID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ItemName)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .UnitName)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .UnitID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .UnitName)
+
+                    </td>
+
+                    <td>
+
+                        @Html.TextBoxFor(
+                        m => m.PODetails[i].BalanceQty,
+                        new
+                        {
+                            @class = "form-control balanceQty",
+                            @readonly = "readonly"
+                        })
+
+                    </td>
+
+                    <td>
+
+                        @Html.TextBoxFor(
+                         m => m.PODetails[i].POQty,
+                         new
+                         {
+                             @class = "form-control poQty"
+                         })
+
+                    </td>
+
+                </tr>
+            }
+
+        </tbody>
+
+    </table>
+
+    <br />
+
+    <button type="submit"
+            class="btn btn-primary">
+
+        Next →
+        PO Creation
+
+    </button>
+
+}
+
+<script>
+
+    $(document).ready(function () {
+
+        $("#selectAll").click(function () {
+
+            $(".item-checkbox").prop(
+                "checked",
+                $(this).prop("checked")
+            );
+
+        });
+
+    });
+
+</script>
+
+<script>
+
+    $(document).ready(function () {
+
+        $(".poQty").on("change keyup", function () {
+
+            var row = $(this).closest("tr");
+
+            var balanceQty =
+                parseFloat(
+                    row.find(".balanceQty").val()
+                ) || 0;
+
+            var poQty =
+                parseFloat(
+                    $(this).val()
+                ) || 0;
+
+            if (poQty > balanceQty) {
+                alert(
+                    "PO Qty cannot be greater than Balance Qty"
+                );
+
+                $(this).val(balanceQty);
+
+                $(this).focus();
+            }
+
+        });
+
+    });
+</script>

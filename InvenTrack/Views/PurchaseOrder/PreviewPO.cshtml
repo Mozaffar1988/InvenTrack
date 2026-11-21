@@ -1,0 +1,52 @@
+﻿@model InvenTrack.Models.PurchaseOrder.POCreateModel
+
+<h2>
+    Preview PO
+</h2>
+
+<table class="table table-bordered">
+
+    <thead>
+
+        <tr>
+
+            <th>Item</th>
+
+            <th>Qty</th>
+
+            <th>Rate</th>
+
+            <th>Amount</th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+        @foreach (var item in Model.PODetails)
+        {
+            <tr>
+
+                <td>
+                    @item.ItemName
+                </td>
+
+                <td>
+                    @item.POQty
+                </td>
+
+                <td>
+                    @item.Rate
+                </td>
+
+                <td>
+                    @item.Amount
+                </td>
+
+            </tr>
+        }
+
+    </tbody>
+
+</table>

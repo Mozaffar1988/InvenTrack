@@ -1,0 +1,222 @@
+﻿@model List<InvenTrack.Models.PurchaseOrder.POPendingApproval>
+
+
+@{
+    ViewBag.Title = "Pending PO Approval";
+}
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<h2>
+    Pending PO Approval Dashboard
+</h2>
+
+<form id="approvalForm">
+
+    <table class="table table-bordered table-striped">
+
+        <thead>
+
+            <tr style="background:#d9edf7">
+
+                <th width="50">
+
+                    <input type="checkbox"
+                           id="checkAll" />
+
+                </th>
+
+                <th>
+                    PO No
+                </th>
+
+                <th>
+                    Date
+                </th>
+
+                <th>
+                    Supplier
+                </th>
+
+                <th>
+                    Amount
+                </th>
+
+                <th>
+                    Created By
+                </th>
+
+                <th>
+                    Remarks
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            @foreach (var item in Model)
+            {
+                <tr>
+
+                    <td>
+
+                        <input type="checkbox"
+                               class="poCheck"
+                               value="@item.POID" />
+
+                    </td>
+
+                    <td>
+
+                        <a href="@Url.Action(
+                "POSheet",
+                "PurchaseOrder",
+                new
+                {
+                    id = item.POID
+                })"
+                           target="_blank"
+                           style="
+            font-weight:bold;
+            color:#337ab7;
+            text-decoration:none;">
+
+                            @item.PONo
+
+                        </a>
+
+                    </td>
+
+                    <td>
+                        @item.PODate.ToString("dd-MMM-yyyy")
+                    </td>
+
+                    <td>
+                        @item.SupplierName
+                    </td>
+
+                    <td align="right">
+                        @item.TotalAmount.ToString("N2")
+                    </td>
+
+                    <td>
+                        @item.CreatedBy
+                    </td>
+
+                    <td>
+
+                        <input type="text"
+                               class="form-control remarks"
+                               data-poid="@item.POID" />
+
+                    </td>
+
+                </tr>
+            }
+
+        </tbody>
+
+    </table>
+
+    <button type="button"
+            class="btn btn-success"
+            onclick="UpdateStatus('Approved')">
+
+        Approve Selected
+
+    </button>
+
+    <button type="button"
+            class="btn btn-danger"
+            onclick="UpdateStatus('Rejected')">
+
+        Reject Selected
+
+    </button>
+
+</form>
+
+<script>
+
+    $("#checkAll").click(function () {
+
+        $(".poCheck").prop(
+            "checked",
+            $(this).prop("checked")
+        );
+
+    });
+
+    function UpdateStatus(status) {
+        var selectedPOs = [];
+
+        $(".poCheck:checked").each(function () {
+
+            var poid =
+                $(this).val();
+
+            var remarks =
+                $('input[data-poid="' +
+                    poid +
+                    '"]').val();
+
+            selectedPOs.push({
+
+                POID: poid,
+
+                Remarks: remarks
+
+            });
+
+        });
+
+        if (selectedPOs.length == 0) {
+            alert(
+                "Please select PO."
+            );
+
+            return;
+        }
+
+        $.ajax({
+
+            url:
+                '/PurchaseOrder/UpdatePOStatus',
+
+            type:
+                'POST',
+
+            contentType:
+                'application/json',
+
+            data:
+                JSON.stringify({
+
+                    Status: status,
+
+                    Items: selectedPOs
+
+                }),
+
+            success:
+                function () {
+                    alert(
+                        'Status Updated Successfully'
+                    );
+
+                    location.reload();
+                },
+
+            error:
+                function () {
+                    alert(
+                        'Error Occurred'
+                    );
+                }
+
+        });
+    }
+
+</script>

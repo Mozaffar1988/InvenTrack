@@ -1,0 +1,392 @@
+﻿@model InvenTrack.Models.CoreSetup.UserSetupModel
+
+@{
+    ViewBag.Title = "User Setup";
+}
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+
+<style>
+
+    body {
+        background: #f4f6f9;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .page-container {
+        width: 95%;
+        margin: 20px auto;
+    }
+
+    .page-header {
+        background: #1f3c88;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 5px;
+        margin-bottom: 15px;
+    }
+
+        .page-header h2 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+    .main-card {
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+        overflow: hidden;
+    }
+
+    .section-header {
+        background: #e9ecef;
+        padding: 10px 15px;
+        font-size: 16px;
+        font-weight: bold;
+        border-left: 5px solid #1f3c88;
+    }
+
+    .section-body {
+        padding: 20px;
+    }
+
+    .form-row {
+        display: flex;
+        margin-bottom: 12px;
+    }
+
+    .form-group {
+        width: 50%;
+        padding-right: 15px;
+    }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+
+    .form-control {
+        width: 100%;
+        height: 36px;
+        border: 1px solid #cfcfcf;
+        border-radius: 4px;
+        padding: 5px 10px;
+        font-size: 14px;
+    }
+
+    .checkbox-group {
+        margin-top: 8px;
+    }
+
+        .checkbox-group label {
+            margin-right: 20px;
+            font-weight: normal;
+        }
+
+    .button-area {
+        padding: 20px;
+        text-align: center;
+        background: #f8f9fa;
+        border-top: 1px solid #ddd;
+    }
+
+    .btn-save {
+        background: #198754;
+        color: white;
+        border: none;
+        padding: 10px 30px;
+        border-radius: 4px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+        .btn-save:hover {
+            background: #157347;
+        }
+
+    .required {
+        color: red;
+    }
+
+    .permission-box {
+        background: #f8f9fa;
+        border: 1px solid #ddd;
+        padding: 15px;
+        border-radius: 5px;
+    }
+</style>
+
+<div class="page-container">
+
+    <div class="page-header">
+        <h2>
+            <i class="fa fa-users-cog"></i>
+            User Setup
+        </h2>
+    </div>
+
+    @Html.Partial("_ResponsePartial")
+
+    @using (Html.BeginForm())
+    {
+        @Html.AntiForgeryToken()
+
+        <div class="main-card">
+
+            <!-- SECURITY INFORMATION -->
+
+            <div class="section-header">
+                <i class="fa fa-lock"></i>
+                Security Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+                        <label>
+                            User Name
+                            <span class="required">*</span>
+                        </label>
+
+                        @Html.TextBoxFor(
+                            m => m.UserSetup.UserName,
+                            new { @class = "form-control" }
+                        )
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            Password
+                            <span class="required">*</span>
+                        </label>
+
+                        @Html.PasswordFor(
+                            m => m.UserSetup.Password,
+                            new { @class = "form-control" }
+                        )
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Status</label>
+
+                        @Html.DropDownListFor(
+                            m => m.UserSetup.Status,
+                            new List<SelectListItem>
+                            {
+                                new SelectListItem
+                                {
+                                    Text = "Active",
+                                    Value = "1"
+                                },
+
+                                new SelectListItem
+                                {
+                                    Text = "Inactive",
+                                    Value = "0"
+                                }
+                            },
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Domain</label>
+
+                        @Html.DropDownListFor(
+                            m => m.UserSetup.DomainID,
+                            new SelectList(Model.Domains, "Value", "Text"),
+                            "Select Domain",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="checkbox-group">
+
+                    <label>
+                        @Html.CheckBoxFor(m => m.UserSetup.Login)
+                        Allow Login
+                    </label>
+
+                    <label>
+                        @Html.CheckBoxFor(m => m.UserSetup.IsBlocked)
+                        Is Blocked
+                    </label>
+
+                    <label>
+                        @Html.CheckBoxFor(m => m.UserSetup.LoggingStatus)
+                        Enable Logging
+                    </label>
+
+                </div>
+
+            </div>
+
+            <!-- PERSONAL INFORMATION -->
+
+            <div class="section-header">
+                <i class="fa fa-user"></i>
+                Personal Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Full Name</label>
+
+                        @Html.TextBoxFor(
+                            m => m.UserSetup.FullName,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Email Address</label>
+
+                        @Html.TextBoxFor(
+                            m => m.UserSetup.EmailAddress,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>User Code</label>
+
+                        @Html.TextBoxFor(
+                            m => m.UserSetup.UserCode,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Language</label>
+
+                        @Html.DropDownListFor(
+                            m => m.UserSetup.UserLanguageID,
+                            new SelectList(Model.Languages, "Value", "Text"),
+                            "Select Language",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- BUSINESS INFORMATION -->
+
+            <div class="section-header">
+                <i class="fa fa-building"></i>
+                Business Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Company</label>
+
+                        @Html.DropDownListFor(
+                            m => m.UserSetup.CompanyID,
+                            new SelectList(Model.Companies, "Value", "Text"),
+                            "Select Company",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Business</label>
+
+                        @Html.DropDownListFor(
+                            m => m.UserSetup.BusinessID,
+                            new SelectList(Model.Businesses, "Value", "Text"),
+                            "Select Business",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- GATE PASS PERMISSION -->
+
+            <div class="section-header">
+                <i class="fa fa-key"></i>
+                Permission Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="permission-box">
+
+                    <div class="checkbox-group">
+
+                        <label>
+                            @Html.CheckBoxFor(m => m.UserSetup.GatePass_Approval)
+                            Gate Pass Approval
+                        </label>
+
+                        <label>
+                            @Html.CheckBoxFor(m => m.UserSetup.GatePass_CheckOut)
+                            Gate Pass CheckOut
+                        </label>
+
+                        <label>
+                            @Html.CheckBoxFor(m => m.UserSetup.GatePass_MarkOut)
+                            Gate Pass MarkOut
+                        </label>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- SAVE BUTTON -->
+
+            <div class="button-area">
+
+                <button type="submit" class="btn-save">
+                    <i class="fa fa-save"></i>
+                    Save User
+                </button>
+
+            </div>
+
+        </div>
+    }
+
+</div>

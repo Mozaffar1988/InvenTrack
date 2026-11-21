@@ -1,0 +1,293 @@
+﻿@model InvenTrack.Models.CoreSetup.SupplierSetupModel
+
+@{
+    ViewBag.Title = "Supplier Setup";
+}
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+
+<style>
+
+    body {
+        background: #f4f6f9;
+        font-family: Arial;
+    }
+
+    .page-container {
+        width: 95%;
+        margin: 20px auto;
+    }
+
+    .page-header {
+        background: #1f3c88;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 5px;
+        margin-bottom: 15px;
+    }
+
+    .main-card {
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .section-header {
+        background: #e9ecef;
+        padding: 10px 15px;
+        border-left: 5px solid #1f3c88;
+        font-weight: bold;
+    }
+
+    .section-body {
+        padding: 20px;
+    }
+
+    .form-row {
+        display: flex;
+        margin-bottom: 12px;
+    }
+
+    .form-group {
+        width: 50%;
+        padding-right: 15px;
+    }
+
+        .form-group label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+    .form-control {
+        width: 100%;
+        height: 36px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 5px 10px;
+    }
+
+    textarea.form-control {
+        height: 80px;
+    }
+
+    .button-area {
+        padding: 20px;
+        text-align: center;
+        border-top: 1px solid #ddd;
+    }
+
+    .btn-save {
+        background: #198754;
+        color: white;
+        border: none;
+        padding: 10px 35px;
+        border-radius: 4px;
+        font-size: 16px;
+    }
+</style>
+
+<div class="page-container">
+
+    <div class="page-header">
+        <h2>
+            <i class="fa fa-truck"></i>
+            Supplier Setup
+        </h2>
+    </div>
+
+    @Html.Partial("_ResponsePartial")
+
+    @using (Html.BeginForm())
+    {
+        @Html.AntiForgeryToken()
+
+        <div class="main-card">
+
+            <!-- BASIC INFO -->
+
+            <div class="section-header">
+                <i class="fa fa-info-circle"></i>
+                Basic Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Supplier Code</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.SupplierCode,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Supplier Name</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.SupplierName,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Contact Person</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.ContactPerson,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Mobile No</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.MobileNo,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Email Address</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.EmailAddress,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Address</label>
+
+                        @Html.TextAreaFor(
+                            m => m.SupplierSetup.Address,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- FINANCE INFO -->
+
+            <div class="section-header">
+                <i class="fa fa-money-bill"></i>
+                Finance Information
+            </div>
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Company</label>
+
+                        @Html.DropDownListFor(
+                            m => m.SupplierSetup.CompanyID,
+                            new SelectList(
+                                Model.Companies,
+                                "Value",
+                                "Text"
+                            ),
+                            "Select Company",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>A/P Head</label>
+
+                        @Html.DropDownListFor(
+                            m => m.SupplierSetup.APHeadID,
+                            new SelectList(
+                                Model.APHeads,
+                                "Value",
+                                "Text"
+                            ),
+                            "Select A/P Head",
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Opening Balance</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.OpeningBalance,
+                            new
+                            {
+                                @class = "form-control",
+                                @type = "number"
+                            }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Credit Limit</label>
+
+                        @Html.TextBoxFor(
+                            m => m.SupplierSetup.CreditLimit,
+                            new
+                            {
+                                @class = "form-control",
+                                @type = "number"
+                            }
+                        )
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- SAVE -->
+
+            <div class="button-area">
+
+                <button type="submit" class="btn-save">
+                    <i class="fa fa-save"></i>
+                    Save Supplier
+                </button>
+
+            </div>
+
+        </div>
+    }
+
+</div>

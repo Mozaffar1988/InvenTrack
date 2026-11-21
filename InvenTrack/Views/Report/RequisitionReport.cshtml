@@ -1,0 +1,379 @@
+﻿@model InvenTrack.Models.ReportModels.RequisitionReportModel
+@using System.Linq
+
+@{
+    ViewBag.Title = "Requisition Report";
+
+
+    int totalReq = 0;
+
+    if (Model.Data != null)
+    {
+        totalReq = Model.Data.Count;
+    }
+
+
+}
+
+@Html.Partial("_PrintHeader", "Requisition Report", new ViewDataDictionary { { "PrintOnly", true } })
+
+<h2>
+    Requisition Report
+</h2>
+
+@using (
+Html.BeginForm(
+"RequisitionReport",
+"Report",
+FormMethod.Post))
+{
+
+    <div class="panel panel-default">
+
+
+        <div class="panel-heading">
+
+            <strong>
+                Search Filter
+            </strong>
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="row">
+
+                <div class="col-md-2">
+
+                    <label>
+                        From Date
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.FromDate,
+                        "{0:yyyy-MM-dd}",
+                        new
+                        {
+                            @class = "form-control",
+                            type = "date"
+                        })
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <label>
+                        To Date
+                    </label>
+
+                    @Html.TextBoxFor(
+                        m => m.ToDate,
+                        "{0:yyyy-MM-dd}",
+                        new
+                        {
+                            @class = "form-control",
+                            type = "date"
+                        })
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <label>
+                        Company
+                    </label>
+
+                    @Html.DropDownListFor(
+                        m => m.CompanyID,
+
+                        new SelectList(
+                            Model.Companies,
+                            "Value",
+                            "Text"),
+
+                        "All Company",
+
+                        new
+                        {
+                            @class = "form-control"
+                        })
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <label>
+                        Warehouse
+                    </label>
+
+                    @Html.DropDownListFor(
+                        m => m.WarehouseID,
+
+                        new SelectList(
+                            Model.Warehouses,
+                            "Value",
+                            "Text"),
+
+                        "All Warehouse",
+
+                        new
+                        {
+                            @class = "form-control"
+                        })
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <label>
+                        Requisition No
+                    </label>
+
+
+                    @Html.TextBoxFor(
+                    m => m.ReqNo,
+                    new
+                    {
+                        @class = "form-control",
+                        id = "txtReqNo"
+                    })
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <label>
+                        Status
+                    </label>
+
+                    @Html.DropDownListFor(
+                        m => m.Status,
+
+                        new List<SelectListItem>
+                        {
+                            new SelectListItem
+                            {
+                                Text = "All",
+                                Value = "All"
+                            },
+
+                            new SelectListItem
+                            {
+                                Text = "Pending",
+                                Value = "Pending"
+                            },
+
+                            new SelectListItem
+                            {
+                                Text = "Approved",
+                                Value = "Approved"
+                            },
+
+                            new SelectListItem
+                            {
+                                Text = "Rejected",
+                                Value = "Rejected"
+                            }
+                        },
+
+                        new
+                        {
+                            @class = "form-control"
+                        })
+
+                </div>
+
+            </div>
+
+            <br />
+
+            <button type="submit"
+                    class="btn btn-primary">
+
+                Search
+
+            </button>
+
+            <button type="submit"
+                    formaction="@Url.Action("ExportRequisitionReport","Report")"
+                    class="btn btn-success">
+
+                Export To Excel
+
+            </button>
+
+        </div>
+
+
+    </div>
+
+}
+
+<div class="alert alert-info">
+
+
+    <strong>
+        Total Requisition :
+    </strong>
+
+    @totalReq
+
+
+</div>
+
+<table class="table table-bordered table-striped table-hover">
+
+
+    <thead>
+
+        <tr style="background:#d9edf7">
+
+            <th>
+                Requisition No
+            </th>
+
+            <th>
+                Requisition Date
+            </th>
+
+            <th>
+                Company
+            </th>
+
+            <th>
+                Warehouse
+            </th>
+
+            <th>
+                Status
+            </th>
+
+            <th>
+                Created By
+            </th>
+
+            <th>
+                Creation Date
+            </th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+        @if (
+            Model.Data != null
+            &&
+            Model.Data.Count > 0)
+        {
+            foreach (
+                var item
+                in Model.Data)
+            {
+                <tr>
+
+                    <td>
+
+                        <a href="@Url.Action(
+                            "RequisitionSheet",
+                            "Requisition",
+                            new
+                            {
+                                id = item.ReqID
+                            })"
+                           target="_blank">
+
+                            @item.ReqNo
+
+                        </a>
+
+                    </td>
+
+                    <td>
+
+                        @item.ReqDate
+                        .ToString("dd/MMMM/yyyy")
+
+                    </td>
+
+                    <td>
+
+                        @item.CompanyName
+
+                    </td>
+
+                    <td>
+
+                        @item.WarehouseName
+
+                    </td>
+
+                    <td>
+
+                        @item.Status
+
+                    </td>
+
+                    <td>
+
+                        @item.CreatedBy
+
+                    </td>
+
+                    <td>
+
+                        @item.CreationDate
+                        .ToString("dd/MMMM/yyyy")
+
+                    </td>
+
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+
+                <td colspan="7"
+                    align="center">
+
+                    No Data Found
+
+                </td>
+
+            </tr>
+        }
+
+    </tbody>
+
+
+</table>
+
+@section scripts{
+
+    <link rel="stylesheet"
+          href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" />
+
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+
+    <script>
+
+$(function () {
+
+    $("#txtReqNo").autocomplete({
+
+        source:
+        '@Url.Action(
+            "GetRequisitionNumbers",
+            "Report")',
+
+        minLength: 1
+
+    });
+
+});
+
+    </script>
+
+}

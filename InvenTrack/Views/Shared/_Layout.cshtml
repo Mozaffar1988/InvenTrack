@@ -1,0 +1,272 @@
+﻿@{
+    string fullName = Convert.ToString(Session["FullName"]);
+    string userName = Convert.ToString(Session["UserName"]);
+    string displayName = string.IsNullOrWhiteSpace(fullName) ? (string.IsNullOrWhiteSpace(userName) ? "Guest" : userName) : fullName;
+    string initials = string.Concat(displayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                                               .Take(2).Select(p => char.ToUpper(p[0])));
+    string pageTitle = Convert.ToString(ViewBag.Title);
+    var company = InvenTrack.Services.CompanySettingsService.Current;
+    string logoUrl = Url.Content(company.LogoOrDefault);
+    bool isAdmin = string.Equals(Convert.ToString(Session["RoleName"]), "Administrator", StringComparison.OrdinalIgnoreCase);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>@(string.IsNullOrEmpty(pageTitle) ? "" : pageTitle + " · ")@company.CompanyName</title>
+    <link rel="icon" href="@logoUrl" />
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+
+    @Styles.Render("~/AdminLTE/plugins/font-awesome/css")
+    @Styles.Render("~/AdminLTE/plugins/ionicons/css")
+    @Styles.Render("~/AdminLTE/bootstrap/css")
+    @Styles.Render("~/AdminLTE/dist/css")
+    <link href="~/Content/app-theme.css" rel="stylesheet" />
+    @RenderSection("styles", required: false)
+</head>
+<body class="hold-transition sidebar-mini app-theme">
+    <div class="wrapper">
+
+        <header class="main-header">
+            <a href="@Url.Action("DashboardV1", "Home")" class="logo">
+                <span class="logo-mini"><img class="brand-logo" src="@logoUrl" alt="@company.ShortName" /></span>
+                <span class="logo-lg">
+                    <img class="brand-logo" src="@logoUrl" alt="" />
+                    <span class="brand-text" title="@company.CompanyName">@company.CompanyName<small>Inventory &amp; Production</small></span>
+                </span>
+            </a>
+            <nav class="navbar navbar-static-top" role="navigation">
+                <a href="#" class="sidebar-toggle" data-toggle="offcanvas" role="button">
+                    <span class="sr-only">Toggle navigation</span>
+                </a>
+                <span class="navbar-page-title">@pageTitle</span>
+
+                <div class="navbar-custom-menu">
+                    <ul class="nav navbar-nav">
+                        <li class="dropdown user user-menu">
+                            <a href="#" class="dropdown-toggle user-chip" data-toggle="dropdown">
+                                <span class="avatar">@initials</span>
+                                <span class="user-chip-name hidden-xs">@displayName</span>
+                                <i class="fa fa-angle-down hidden-xs"></i>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li class="dropdown-header">
+                                    <strong>@displayName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(userName))
+                                    {
+                                        <span class="text-muted">@@@userName</span>
+                                    }
+                                </li>
+                                <li><a href="@Url.Action("DashboardV1", "Home")"><i class="fa fa-tachometer"></i> Dashboard</a></li>
+                                <li><a href="@Url.Action("Create", "UserSetup")"><i class="fa fa-users"></i> User setup</a></li>
+                                @if (isAdmin)
+                                {
+                                    <li><a href="@Url.Action("Index", "CompanySettings")"><i class="fa fa-building"></i> Company settings</a></li>
+                                }
+                                <li class="divider"></li>
+                                <li><a href="@Url.Action("Logout", "Home")"><i class="fa fa-sign-out"></i> Sign out</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+        </header>
+
+        <aside class="main-sidebar">
+            <section class="sidebar">
+                <div class="user-panel">
+                    <span class="avatar">@initials</span>
+                    <div class="info">
+                        <p>@displayName</p>
+                        <span><i class="dot"></i>Online</span>
+                    </div>
+                </div>
+
+                <ul class="sidebar-menu" id="app-menu">
+                    <li class="header">OVERVIEW</li>
+                    <li>
+                        <a href="@Url.Action("DashboardV1", "Home")">
+                            <i class="fa fa-tachometer"></i> <span>Dashboard</span>
+                        </a>
+                    </li>
+
+                    <li class="header">PROCUREMENT</li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-file-text-o"></i> <span>Requisition</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("Requisition", "Requisition")"><i class="fa fa-circle-o"></i> New Requisition</a></li>
+                            <li><a href="@Url.Action("RequisitionReport", "Report")"><i class="fa fa-circle-o"></i> Requisition Report</a></li>
+                        </ul>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-shopping-cart"></i> <span>Purchase Order</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("Create", "PurchaseOrder")"><i class="fa fa-circle-o"></i> New Purchase Order</a></li>
+                            <li><a href="@Url.Action("PendingPOApproval", "PurchaseOrder")"><i class="fa fa-circle-o"></i> Pending Approval</a></li>
+                            <li><a href="@Url.Action("POReport", "Report")"><i class="fa fa-circle-o"></i> PO Report</a></li>
+                        </ul>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-truck"></i> <span>Goods Receiving</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("PendingPOForGRN", "GRN")"><i class="fa fa-circle-o"></i> Receive Goods (GRN)</a></li>
+                        </ul>
+                    </li>
+
+                    <li class="header">INVENTORY</li>
+                    <li>
+                        <a href="@Url.Action("Dashboard", "Inventory")">
+                            <i class="fa fa-pie-chart"></i> <span>Inventory Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-industry"></i> <span>Production Planning</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("WOList", "Inventory")"><i class="fa fa-circle-o"></i> Work Orders</a></li>
+                            <li><a href="@Url.Action("WO", "Inventory", new { id = 0 })"><i class="fa fa-circle-o"></i> New Work Order</a></li>
+                        </ul>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-clipboard"></i> <span>Material Requisition</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("MR", "Inventory", new { id = 0 })"><i class="fa fa-circle-o"></i> New MR</a></li>
+                            <li><a href="@Url.Action("MRList", "Inventory")"><i class="fa fa-circle-o"></i> MR List</a></li>
+                            <li><a href="@Url.Action("MRList", "Inventory", new { status = "Pending" })"><i class="fa fa-circle-o"></i> MR Approval</a></li>
+                            <li><a href="@Url.Action("MRReport", "Inventory")"><i class="fa fa-circle-o"></i> MR Report</a></li>
+                        </ul>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-exchange"></i> <span>Stock Movement</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("IssueList", "Inventory")"><i class="fa fa-circle-o"></i> Stock Issue</a></li>
+                            <li><a href="@Url.Action("TransferList", "Inventory")"><i class="fa fa-circle-o"></i> Stock Transfer</a></li>
+                            <li><a href="@Url.Action("AdjustmentList", "Inventory")"><i class="fa fa-circle-o"></i> Stock Adjustment</a></li>
+                            <li><a href="@Url.Action("PVList", "Inventory")"><i class="fa fa-circle-o"></i> Physical Verification</a></li>
+                        </ul>
+                    </li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-bar-chart"></i> <span>Stock Reports</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("Ledger", "Inventory")"><i class="fa fa-circle-o"></i> Stock Ledger</a></li>
+                            <li><a href="@Url.Action("StockSummary", "Inventory")"><i class="fa fa-circle-o"></i> Stock Summary</a></li>
+                            <li><a href="@Url.Action("Valuation", "Inventory")"><i class="fa fa-circle-o"></i> Stock Valuation</a></li>
+                            <li><a href="@Url.Action("LowStock", "Inventory")"><i class="fa fa-circle-o"></i> Low Stock / Reorder</a></li>
+                        </ul>
+                    </li>
+
+                    <li class="header">ADMINISTRATION</li>
+                    <li class="treeview">
+                        <a href="#">
+                            <i class="fa fa-database"></i> <span>Master Setup</span>
+                            <i class="fa fa-angle-left pull-right"></i>
+                        </a>
+                        <ul class="treeview-menu">
+                            <li><a href="@Url.Action("Create", "ItemSetup")"><i class="fa fa-circle-o"></i> Items</a></li>
+                            <li><a href="@Url.Action("Create", "SupplierSetup")"><i class="fa fa-circle-o"></i> Suppliers</a></li>
+                            <li><a href="@Url.Action("Create", "BuyerSetup")"><i class="fa fa-circle-o"></i> Buyers</a></li>
+                        </ul>
+                    </li>
+                    <li>
+                        <a href="@Url.Action("Create", "UserSetup")">
+                            <i class="fa fa-users"></i> <span>Users</span>
+                        </a>
+                    </li>
+                    @if (isAdmin)
+                    {
+                        <li>
+                            <a href="@Url.Action("Index", "CompanySettings")">
+                                <i class="fa fa-building"></i> <span>Company Settings</span>
+                            </a>
+                        </li>
+                    }
+                    <li>
+                        <a href="@Url.Action("Logout", "Home")">
+                            <i class="fa fa-sign-out"></i> <span>Sign out</span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+        </aside>
+
+        <div class="content-wrapper">
+            @if (ViewBag.HideContentHeader != true)
+            {
+                <section class="content-header">
+                    <h1>
+                        @pageTitle
+                        <small>@ViewBag.SubTitle</small>
+                    </h1>
+                    <ol class="breadcrumb">
+                        <li><a href="@Url.Action("DashboardV1", "Home")"><i class="fa fa-home"></i> Home</a></li>
+                        <li class="active">@pageTitle</li>
+                    </ol>
+                </section>
+            }
+            <section class="content">
+                @if (TempData["CompanySettingsDenied"] != null)
+                {
+                    <div class="alert alert-warning"><i class="fa fa-lock"></i> @TempData["CompanySettingsDenied"]</div>
+                }
+                @RenderBody()
+            </section>
+        </div>
+
+        <footer class="main-footer">
+            <div class="pull-right hidden-xs">InvenTrack v1.0</div>
+            &copy; @DateTime.Now.Year @company.CompanyName.TrimEnd('.'). All rights reserved.
+        </footer>
+    </div>
+
+    @Scripts.Render("~/AdminLTE/plugins/jquery/js")
+    @RenderSection("menu", required: false)
+    @Scripts.Render("~/AdminLTE/bootstrap/js")
+    @Scripts.Render("~/AdminLTE/plugins/slimscroll/js")
+    @Scripts.Render("~/AdminLTE/plugins/fastclick/js")
+    @Scripts.Render("~/AdminLTE/dist/js")
+    <script>
+        // Highlight the menu entry for the current page and open its group.
+        (function ($) {
+            var path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+            var best = null, bestLen = -1;
+            $('#app-menu a[href]').each(function () {
+                var href = (this.getAttribute('href') || '').toLowerCase().replace(/\/+$/, '');
+                if (!href || href === '#') return;
+                if ((path === href || path.indexOf(href + '/') === 0) && href.length > bestLen) {
+                    best = this; bestLen = href.length;
+                }
+            });
+            if (!best && (path === '' || path === '/home')) {
+                best = $("#app-menu a[href]").get(0);
+            }
+            if (best) {
+                var $li = $(best).parent('li').addClass('active');
+                $li.parents('li.treeview').addClass('active');
+                $li.parents('.treeview-menu').addClass('menu-open').show();
+            }
+        })(jQuery);
+    </script>
+    @RenderSection("scripts", required: false)
+</body>
+</html>

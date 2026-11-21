@@ -1,0 +1,316 @@
+﻿@model InvenTrack.Models.CoreSetup.ItemSetupModel
+
+@{
+    ViewBag.Title = "Item Setup";
+}
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+
+<style>
+
+    body {
+        background: #f4f6f9;
+        font-family: Arial;
+    }
+
+    .page-container {
+        width: 95%;
+        margin: 20px auto;
+    }
+
+    .page-header {
+        background: #1f3c88;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 5px;
+        margin-bottom: 15px;
+    }
+
+    .main-card {
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .section-body {
+        padding: 20px;
+    }
+
+    .form-row {
+        display: flex;
+        margin-bottom: 12px;
+    }
+
+    .form-group {
+        width: 50%;
+        padding-right: 15px;
+    }
+
+    .form-group-full {
+        width: 100%;
+    }
+
+    .form-group label {
+        font-weight: bold;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .form-control {
+        width: 100%;
+        height: 36px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 5px 10px;
+    }
+
+    textarea.form-control {
+        height: 80px;
+    }
+
+    .button-area {
+        padding: 20px;
+        text-align: center;
+        border-top: 1px solid #ddd;
+    }
+
+    .btn-save {
+        background: #198754;
+        color: white;
+        border: none;
+        padding: 10px 35px;
+        border-radius: 4px;
+        font-size: 16px;
+    }
+</style>
+
+<div class="page-container">
+
+    <div class="page-header">
+        <h2>
+            <i class="fa fa-box"></i>
+            Item Setup
+        </h2>
+    </div>
+
+    @Html.Partial("_ResponsePartial")
+
+    @using (Html.BeginForm())
+    {
+        @Html.AntiForgeryToken()
+
+        <div class="main-card">
+
+            <div class="section-body">
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Item Code</label>
+
+                        @Html.TextBoxFor(
+                            m => m.ItemSetup.ItemCode,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Item Name</label>
+
+                        @Html.TextBoxFor(
+                            m => m.ItemSetup.ItemName,
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Category</label>
+
+                        @Html.DropDownListFor(
+                            m => m.ItemSetup.CategoryID,
+
+                            new SelectList(
+                                Model.Categories,
+                                "Value",
+                                "Text"
+                            ),
+
+                            "Select Category",
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Unit</label>
+
+                        @Html.DropDownListFor(
+                            m => m.ItemSetup.UnitID,
+
+                            new SelectList(
+                                Model.Units,
+                                "Value",
+                                "Text"
+                            ),
+
+                            "Select Unit",
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Opening Stock</label>
+
+                        @Html.TextBoxFor(
+                            m => m.ItemSetup.OpeningStock,
+
+                            new
+                            {
+                                @class = "form-control",
+                                @type = "number",
+                                step = "0.01"
+                            }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>ReOrder Level</label>
+
+                        @Html.TextBoxFor(
+                            m => m.ItemSetup.ReOrderLevel,
+
+                            new
+                            {
+                                @class = "form-control",
+                                @type = "number",
+                                step = "0.01"
+                            }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
+                        <label>Stock Type</label>
+
+                        @Html.DropDownListFor(
+                            m => m.ItemSetup.StockType,
+
+                            new List<SelectListItem>
+                            {
+                                new SelectListItem
+                                {
+                                    Text = "Raw Material",
+                                    Value = "Raw Material"
+                                },
+
+                                new SelectListItem
+                                {
+                                    Text = "Chemical",
+                                    Value = "Chemical"
+                                },
+
+                                new SelectListItem
+                                {
+                                    Text = "Finished Goods",
+                                    Value = "Finished Goods"
+                                },
+
+                                new SelectListItem
+                                {
+                                    Text = "Consumable",
+                                    Value = "Consumable"
+                                }
+                            },
+
+                            "Select Stock Type",
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label>Status</label>
+
+                        @Html.DropDownListFor(
+                            m => m.ItemSetup.Status,
+
+                            new List<SelectListItem>
+                            {
+                                new SelectListItem
+                                {
+                                    Text = "Active",
+                                    Value = "true"
+                                },
+
+                                new SelectListItem
+                                {
+                                    Text = "Inactive",
+                                    Value = "false"
+                                }
+                            },
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group form-group-full">
+
+                        <label>Remarks</label>
+
+                        @Html.TextAreaFor(
+                            m => m.ItemSetup.Remarks,
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="button-area">
+
+                <button type="submit" class="btn-save">
+                    <i class="fa fa-save"></i>
+                    Save Item
+                </button>
+
+            </div>
+
+        </div>
+    }
+
+</div>

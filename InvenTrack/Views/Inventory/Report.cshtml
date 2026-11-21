@@ -1,0 +1,189 @@
+@model InvenTrack.Models.Inventory.ReportPage
+@using System.Data
+@using System.Text.RegularExpressions
+@using InvenTrack.Models.Inventory
+@functions {
+    static string Head(string c)
+    {
+        return Regex.Replace(c, "(?<=[a-z0-9])(?=[A-Z])", " ");
+    }
+    static bool IsNum(DataColumn c)
+    {
+        return c.DataType == typeof(decimal) || c.DataType == typeof(double) || c.DataType == typeof(float) ||
+               c.DataType == typeof(int) || c.DataType == typeof(long) || c.DataType == typeof(short);
+    }
+    static string Fmt(DataColumn c, object v)
+    {
+        if (v == null || v == DBNull.Value) return "";
+        if (v is DateTime)
+        {
+            var d = (DateTime)v;
+            return d.TimeOfDay.TotalSeconds < 1 ? d.ToString("dd-MMM-yyyy") : d.ToString("dd-MMM-yyyy HH:mm");
+        }
+        if (v is decimal || v is double || v is float)
+        {
+            var dec = Convert.ToDecimal(v);
+            var n = c.ColumnName;
+            if (n.IndexOf("Rate", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Value", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Amount", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return dec.ToString("#,##0.00");
+            }
+            return dec.ToString("#,##0.####");
+        }
+        return Convert.ToString(v);
+    }
+    static string StatusCss(string s)
+    {
+        switch (s)
+        {
+            case "Approved": case "Issued": case "Completed": case "Posted": case "Released": return "label-success";
+            case "Rejected": case "Cancelled": case "Out of Stock": return "label-danger";
+            case "Pending": case "Draft": case "Reorder": case "Planned": return "label-warning";
+            default: return "label-info";
+        }
+    }
+}
+@{
+    ViewBag.Title = Model.Title;
+    var data = Model.Data;
+    var cols = data == null ? new List<DataColumn>() : data.Columns.Cast<DataColumn>().Where(c => !Model.HiddenColumns.Contains(c.ColumnName)).ToList();
+}
+
+@Html.Partial("_PrintHeader", Model.Title, new ViewDataDictionary { { "PrintOnly", true } })
+
+<div class="row" style="margin-bottom:10px">
+    <div class="col-md-8"><h3 style="margin-top:0">@Model.Title</h3>
+        @if (!string.IsNullOrEmpty(Model.Subtitle)) { <p class="text-muted">@Model.Subtitle</p> }
+    </div>
+    <div class="col-md-4 text-right">
+        @if (!string.IsNullOrEmpty(Model.NewUrl))
+        {
+            <a class="btn btn-primary" href="@Model.NewUrl"><i class="fa fa-plus"></i> @Model.NewText</a>
+        }
+        @if (data != null && data.Rows.Count > 0)
+        {
+            <button type="button" class="btn btn-default" onclick="window.print()"><i class="fa fa-print"></i> Print</button>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+@if (Model.Filters.Count > 0)
+{
+    <form method="get" action="@Url.Action(Model.Action)" class="panel panel-default no-print">
+        <div class="panel-body">
+            <div class="row">
+                @foreach (var f in Model.Filters)
+                {
+                    <div class="col-md-2 col-sm-4" style="margin-bottom:8px">
+                        @if (f.Type == "checkbox")
+                        {
+                            <label style="display:block">&nbsp;</label>
+                            <label><input type="checkbox" name="@f.Name" value="true" @(f.Value == "true" || f.Value == "on" ? "checked" : "") /> @f.Label</label>
+                        }
+                        else
+                        {
+                            <label>@f.Label</label>
+                            if (f.Type == "select")
+                            {
+                                <select name="@f.Name" class="form-control input-sm">
+                                    @foreach (var o in f.Options)
+                                    {
+                                        <option value="@o.Value" @(o.Value == (f.Value ?? "") ? "selected" : "")>@o.Text</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                <input type="@(f.Type == "date" ? "date" : "text")" name="@f.Name" value="@f.Value" class="form-control input-sm" />
+                            }
+                        }
+                    </div>
+                }
+                <div class="col-md-2 col-sm-4" style="margin-bottom:8px">
+                    <label style="display:block">&nbsp;</label>
+                    <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-search"></i> Search</button>
+                    <a class="btn btn-default btn-sm" href="@Url.Action(Model.Action)">Reset</a>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@if (data != null)
+{
+    <div class="box box-solid">
+        <div class="box-body table-responsive no-padding">
+            <table class="table table-bordered table-striped table-condensed" id="reportTable">
+                <thead>
+                    <tr>
+                        <th style="width:40px">#</th>
+                        @foreach (var c in cols)
+                        {
+                            <th class="@(IsNum(c) && c.ColumnName != "Items" ? "text-right" : "")">@Head(c.ColumnName)</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int sl = 0; }
+                    @foreach (DataRow row in data.Rows)
+                    {
+                        sl++;
+                        <tr>
+                            <td>@sl</td>
+                            @foreach (var c in cols)
+                            {
+                                string text = Fmt(c, row[c]);
+                                <td class="@(IsNum(c) && c.ColumnName != "Items" ? "text-right" : "")">
+                                    @if (Model.LinkColumns.ContainsKey(c.ColumnName) && text != "")
+                                    {
+                                        <a href="@Model.LinkColumns[c.ColumnName].Replace("__ID__", Convert.ToString(row[Model.IdColumn]))">@text</a>
+                                    }
+                                    else if (c.ColumnName == Model.StatusColumn && text != "")
+                                    {
+                                        <span class="label @StatusCss(text)">@text</span>
+                                    }
+                                    else
+                                    {
+                                        @text
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                    @if (data.Rows.Count == 0)
+                    {
+                        <tr><td colspan="@(cols.Count + 1)" class="text-center text-muted" style="padding:25px">No records found.</td></tr>
+                    }
+                </tbody>
+                @if (Model.TotalColumns.Count > 0 && data.Rows.Count > 0)
+                {
+                    <tfoot>
+                        <tr style="font-weight:bold;background:#f4f4f4">
+                            <td></td>
+                            @foreach (var c in cols)
+                            {
+                                if (Model.TotalColumns.Contains(c.ColumnName))
+                                {
+                                    decimal total = 0;
+                                    foreach (DataRow row in data.Rows) { if (row[c] != DBNull.Value) { total += Convert.ToDecimal(row[c]); } }
+                                    <td class="text-right">@Fmt(c, total)</td>
+                                }
+                                else
+                                {
+                                    <td>@(c == cols.First() ? "Total" : "")</td>
+                                }
+                            }
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+        <div class="box-footer text-muted">@data.Rows.Count record(s)</div>
+    </div>
+}

@@ -1,0 +1,139 @@
+﻿@model InvenTrack.Models.GRN.GRNReportModel
+
+@{
+    ViewBag.Title = "Goods Receiving Report";
+}
+
+@Html.Partial("_PrintHeader", "Goods Receiving Report")
+
+<div class="panel panel-primary">
+
+    <div class="panel-heading">
+        GRN Information
+    </div>
+
+    <div class="panel-body">
+
+        <table class="table table-bordered">
+
+            <tr>
+                <td><b>GRN No</b></td>
+                <td>@Model.GRNNo</td>
+
+                <td><b>GRN Date</b></td>
+                <td>@Model.GRNDate.ToString("dd-MMM-yyyy")</td>
+            </tr>
+
+            <tr>
+                <td><b>PO No</b></td>
+                <td>@Model.PONo</td>
+
+                <td><b>Supplier</b></td>
+                <td>@Model.SupplierName</td>
+            </tr>
+
+            <tr>
+                <td><b>Vehicle No</b></td>
+                <td>@Model.VehicleNo</td>
+
+                <td><b>Challan No</b></td>
+                <td>@Model.ChallanNo</td>
+            </tr>
+
+            <tr>
+                <td><b>Invoice No</b></td>
+                <td>@Model.InvoiceNo</td>
+
+                <td><b>Remarks</b></td>
+                <td>@Model.Remarks</td>
+            </tr>
+
+        </table>
+
+    </div>
+
+</div>
+
+<table class="table table-bordered table-striped">
+
+    <thead>
+
+        <tr>
+
+            <th>Item</th>
+            <th>Unit</th>
+            <th>Receive Qty</th>
+            <th>Rate</th>
+            <th>Amount</th>
+            <th>Lot No</th>
+            <th>Batch No</th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+        @foreach (var item in Model.Details)
+        {
+            <tr>
+
+                <td>@item.ItemName</td>
+
+                <td>@item.UnitName</td>
+
+                <td align="right">
+                    @item.ReceiveQty.ToString("#,##0.00")
+                </td>
+
+                <td align="right">
+                    @item.Rate.ToString("#,##0.00")
+                </td>
+
+                <td align="right">
+                    @item.Amount.ToString("#,##0.00")
+                </td>
+
+                <td>@item.LotNo</td>
+
+                <td>@item.BatchNo</td>
+
+            </tr>
+        }
+
+    </tbody>
+
+    <tfoot>
+
+        <tr>
+
+            <th colspan="2">
+                Total
+            </th>
+
+            <th align="right">
+                @Model.TotalQty.ToString("#,##0.00")
+            </th>
+
+            <th></th>
+
+            <th align="right">
+                @Model.TotalAmount.ToString("#,##0.00")
+            </th>
+
+            <th></th>
+
+            <th></th>
+
+        </tr>
+
+    </tfoot>
+
+</table>
+
+<button class="btn btn-primary"
+        onclick="window.print()">
+
+    Print
+
+</button>

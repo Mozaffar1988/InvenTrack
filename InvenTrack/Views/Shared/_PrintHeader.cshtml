@@ -1,0 +1,43 @@
+@*
+    Company header for printed documents and reports.
+    Usage:
+        @Html.Partial("_PrintHeader", "PURCHASE ORDER")                                    always visible
+        @Html.Partial("_PrintHeader", "Stock Ledger", new ViewDataDictionary { { "PrintOnly", true } })   only on paper
+*@
+@model string
+@{
+    var company = InvenTrack.Services.CompanySettingsService.Current;
+    bool printOnly = ViewData["PrintOnly"] is bool && (bool)ViewData["PrintOnly"];
+}
+<style>
+    .print-header { display: flex; align-items: center; gap: 16px; padding: 0 0 12px; margin: 0 0 16px; border-bottom: 2px solid #142033; color: #142033; font-family: "Segoe UI", Arial, sans-serif; }
+    .print-header img { height: 56px; width: 56px; object-fit: contain; flex: 0 0 auto; }
+    .print-header .ph-text { flex: 1; min-width: 0; }
+    .print-header .ph-name { font-size: 20px; font-weight: 700; margin: 0; line-height: 1.2; }
+    .print-header .ph-contact { font-size: 11.5px; color: #4a5568; margin: 3px 0 0; }
+    .print-header .ph-doc { text-align: right; flex: 0 0 auto; }
+    .print-header .ph-doc b { display: block; font-size: 15px; letter-spacing: .5px; text-transform: uppercase; }
+    .print-header .ph-doc span { font-size: 11px; color: #4a5568; }
+    .print-header.print-only { display: none; }
+    @@media print {
+        .print-header.print-only { display: flex; }
+        .print-header img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+<div class="print-header@(printOnly ? " print-only" : "")">
+    <img src="@Url.Content(company.LogoOrDefault)" alt="@company.CompanyName logo" />
+    <div class="ph-text">
+        <p class="ph-name">@company.CompanyName</p>
+        @if (!string.IsNullOrEmpty(company.ContactLine))
+        {
+            <p class="ph-contact">@company.ContactLine</p>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model))
+    {
+        <div class="ph-doc">
+            <b>@Model</b>
+            <span>Printed @DateTime.Now.ToString("dd MMM yyyy, HH:mm")</span>
+        </div>
+    }
+</div>

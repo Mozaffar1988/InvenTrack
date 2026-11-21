@@ -1,0 +1,119 @@
+﻿@model InvenTrack.Models.LoginViewModel
+@{
+    Layout = null;
+    var company = InvenTrack.Services.CompanySettingsService.Current;
+    string logoUrl = Url.Content(company.LogoOrDefault);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · @company.CompanyName</title>
+    <link rel="icon" href="@logoUrl" />
+    @Styles.Render("~/AdminLTE/bootstrap/css")
+    @Styles.Render("~/AdminLTE/plugins/font-awesome/css")
+    <link href="~/Content/app-theme.css" rel="stylesheet" />
+    <style>
+        body { background: var(--bg); min-height: 100vh; margin: 0; }
+        .auth { display: flex; min-height: 100vh; }
+        .auth-side {
+            flex: 1 1 50%;
+            background: linear-gradient(160deg, #0f1c2e 0%, #0b3a3a 60%, #0d7a6f 130%);
+            color: #fff;
+            padding: 48px 56px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .auth-brand { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 17px; }
+        .auth-brand img { width: 40px; height: 40px; object-fit: contain; background: #fff; border-radius: 9px; padding: 3px; flex: 0 0 auto; }
+        .auth-brand span { min-width: 0; }
+        .auth-pitch h2 { color: #fff; font-size: 30px; font-weight: 600; line-height: 1.25; margin: 0 0 14px; max-width: 440px; }
+        .auth-pitch p { color: #b9c4d4; font-size: 15px; max-width: 420px; margin: 0; }
+        .auth-steps { list-style: none; padding: 0; margin: 32px 0 0; }
+        .auth-steps li { display: flex; align-items: center; gap: 12px; color: #dbe3ee; padding: 7px 0; font-size: 14px; }
+        .auth-steps .fa { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.08); display: inline-flex; align-items: center; justify-content: center; color: #5fd3c3; }
+        .auth-foot { color: #73839a; font-size: 12.5px; }
+
+        .auth-main { flex: 1 1 50%; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
+        .auth-card { width: 100%; max-width: 380px; }
+        .auth-card h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+        .auth-card .lead { color: var(--muted); font-size: 14px; margin-bottom: 26px; }
+        .auth-card .form-group { margin-bottom: 16px; }
+        .auth-card .input-wrap { position: relative; }
+        .auth-card .input-wrap .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+        .auth-card .form-control { height: 42px; padding-left: 36px; font-size: 14px; }
+        .auth-card .btn-primary { width: 100%; height: 42px; font-size: 14px; margin-top: 8px; }
+        .auth-card .validation-summary-errors ul { list-style: none; padding: 10px 12px; margin: 0 0 16px; background: var(--bad-bg); color: var(--bad); border-radius: var(--radius-sm); font-size: 13px; }
+        .auth-card .field-validation-error { color: var(--bad); font-size: 12px; display: block; margin-top: 4px; }
+        .auth-mobile-brand { display: none; margin-bottom: 28px; }
+
+        @@media (max-width: 860px) {
+            .auth-side { display: none; }
+            .auth-mobile-brand { display: flex; color: var(--ink); }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth">
+        <aside class="auth-side">
+            <div class="auth-brand">
+                <img src="@logoUrl" alt="" />
+                <span>@company.CompanyName</span>
+            </div>
+            <div class="auth-pitch">
+                <h2>Inventory and production, in one place.</h2>
+                <p>Raise requisitions, approve purchase orders, receive goods, plan production and keep every stock movement in view.</p>
+                <ul class="auth-steps">
+                    <li><i class="fa fa-file-text-o"></i> Requisition</li>
+                    <li><i class="fa fa-shopping-cart"></i> Purchase order &amp; approval</li>
+                    <li><i class="fa fa-truck"></i> Goods receiving (GRN)</li>
+                    <li><i class="fa fa-industry"></i> Production &amp; material issue</li>
+                    <li><i class="fa fa-cubes"></i> Stock ledger &amp; reports</li>
+                </ul>
+            </div>
+            <div class="auth-foot">&copy; @DateTime.Now.Year @company.CompanyName@(string.IsNullOrEmpty(company.Address) ? "" : " · " + company.Address)</div>
+        </aside>
+
+        <main class="auth-main">
+            <div class="auth-card">
+                <div class="auth-brand auth-mobile-brand">
+                    <img src="@logoUrl" alt="" /> <span>@company.CompanyName</span>
+                </div>
+                <h1>Sign in</h1>
+                <p class="lead">Use your InvenTrack username and password.</p>
+
+                @using (Html.BeginForm("Login", "Home", new { ReturnUrl = ViewBag.ReturnUrl }, FormMethod.Post, new { role = "form", autocomplete = "on" }))
+                {
+                    @Html.AntiForgeryToken()
+                    @Html.ValidationSummary(true, "")
+
+                    <div class="form-group">
+                        @Html.LabelFor(m => m.Username, "Username")
+                        <div class="input-wrap">
+                            <i class="fa fa-user"></i>
+                            @Html.TextBoxFor(m => m.Username, new { @class = "form-control", placeholder = "Enter username", autofocus = "autofocus", autocomplete = "username" })
+                        </div>
+                        @Html.ValidationMessageFor(m => m.Username)
+                    </div>
+                    <div class="form-group">
+                        @Html.LabelFor(m => m.Password, "Password")
+                        <div class="input-wrap">
+                            <i class="fa fa-lock"></i>
+                            @Html.PasswordFor(m => m.Password, new { @class = "form-control", placeholder = "Enter password", autocomplete = "current-password" })
+                        </div>
+                        @Html.ValidationMessageFor(m => m.Password)
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-sign-in"></i> Sign in</button>
+                }
+            </div>
+        </main>
+    </div>
+
+    @Scripts.Render("~/AdminLTE/plugins/jquery/js")
+    @Scripts.Render("~/AdminLTE/bootstrap/js")
+    @Scripts.Render("~/AdminLTE/plugins/jquery-validate/js")
+</body>
+</html>

@@ -1,0 +1,454 @@
+﻿@{
+    ViewBag.Title = "Purchase Order Creation";
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">
+
+        @TempData["SuccessMessage"]
+
+    </div>
+}
+
+@model InvenTrack.Models.PurchaseOrder.POCreateModel
+
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<style>
+
+    .header-box {
+        border: 1px solid #ddd;
+        padding: 15px;
+        margin-bottom: 20px;
+        background: #fafafa;
+    }
+
+    .table th {
+        background: #d9edf7;
+    }
+
+    .amount,
+    .grandTotal {
+        background: #f5f5f5;
+        font-weight: bold;
+    }
+</style>
+
+<h2>
+    Purchase Order Creation
+</h2>
+
+@using (Html.BeginForm(
+    "SavePO",
+    "PurchaseOrder",
+    FormMethod.Post))
+{
+
+    <!-- MASTER SECTION -->
+
+    <div class="header-box">
+
+        <div class="row">
+
+            <div class="col-md-3">
+
+                <label>
+                    PO No
+                </label>
+
+                @Html.TextBoxFor(
+                    m => m.POMaster.PONo,
+
+                    new
+                    {
+                        @class = "form-control",
+                        @readonly = "readonly"
+                    })
+
+            </div>
+
+            <div class="col-md-3">
+
+                <label>
+                    PO Date
+                </label>
+
+                @Html.TextBoxFor(
+                    m => m.POMaster.PODate,
+
+                    "{0:yyyy-MM-dd}",
+
+                    new
+                    {
+                        @class = "form-control",
+                        @type = "date"
+                    })
+
+            </div>
+
+            <div class="col-md-3">
+
+                <label>
+                    Supplier
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.POMaster.SupplierID,
+
+                    new SelectList(
+                        Model.Suppliers,
+                        "Value",
+                        "Text"
+                    ),
+
+                    "Select Supplier",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+            <div class="col-md-3">
+
+                <label>
+                    Currency
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.POMaster.CurrencyID,
+
+                    new SelectList(
+                        Model.Currencies,
+                        "Value",
+                        "Text"
+                    ),
+
+                    "Select Currency",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+        </div>
+
+        <br />
+
+        <div class="row">
+
+            <div class="col-md-3">
+
+                <label>
+                    Payment Term
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.POMaster.PaymentTermID,
+
+                    new SelectList(
+                        Model.PaymentTerms,
+                        "Value",
+                        "Text"
+                    ),
+
+                    "Select Payment Term",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+            <div class="col-md-3">
+
+                <label>
+                    Payment Mode
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.POMaster.PaymentModeID,
+
+                    new SelectList(
+                        Model.PaymentModes,
+                        "Value",
+                        "Text"
+                    ),
+
+                    "Select Payment Mode",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+            <div class="col-md-3">
+
+                <label>
+                    PO Type
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.POMaster.POTypeID,
+
+                    new SelectList(
+                        Model.POTypes,
+                        "Value",
+                        "Text"
+                    ),
+
+                    "Select PO Type",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- DETAIL TABLE -->
+
+    <table class="table table-bordered table-striped">
+
+        <thead>
+
+            <tr>
+
+                <th>
+                    Req No
+                </th>
+
+                <th>
+                    Item
+                </th>
+
+                <th>
+                    Unit
+                </th>
+
+                <th>
+                    Qty
+                </th>
+
+                <th>
+                    Rate
+                </th>
+
+                <th>
+                    Amount
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            @for (int i = 0;
+                i < Model.PODetails.Count;
+                i++)
+            {
+                <tr>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .ReqNo)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqNo)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ReqDetailID)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .ItemName)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ItemID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .ItemName)
+
+                    </td>
+
+                    <td>
+
+                        @(Model.PODetails[i]
+                        .UnitName)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .UnitID)
+
+                        @Html.HiddenFor(
+                            m => m.PODetails[i]
+                            .UnitName)
+
+                    </td>
+
+                    <td>
+
+                        @Html.TextBoxFor(
+                            m => m.PODetails[i]
+                            .POQty,
+
+                            new
+                            {
+                                @class =
+                                "form-control qty"
+                            })
+
+                    </td>
+
+                    <td>
+
+                        @Html.TextBoxFor(
+                            m => m.PODetails[i]
+                            .Rate,
+
+                            new
+                            {
+                                @class =
+                                "form-control rate"
+                            })
+
+                    </td>
+
+                    <td>
+
+                        @Html.TextBoxFor(
+                            m => m.PODetails[i]
+                            .Amount,
+
+                            new
+                            {
+                                @class =
+                                "form-control amount",
+
+                                @readonly =
+                                "readonly"
+                            })
+
+                    </td>
+
+                </tr>
+            }
+
+        </tbody>
+
+        <tfoot>
+
+            <tr>
+
+                <td colspan="5"
+                    align="right">
+
+                    <strong>
+                        Grand Total
+                    </strong>
+
+                </td>
+
+                <td>
+
+                    <input type="text"
+                           id="grandTotal"
+                           class="form-control grandTotal"
+                           readonly />
+
+                </td>
+
+            </tr>
+
+        </tfoot>
+
+    </table>
+
+    <br />
+
+    <button type="submit"
+            class="btn btn-success">
+
+        Save Purchase Order
+
+    </button>
+
+}
+
+<script>
+
+    $(document).ready(function () {
+
+        function calculateTotal() {
+
+            var grandTotal = 0;
+
+            $("table tbody tr").each(function () {
+
+                var qty =
+                    parseFloat(
+                        $(this)
+                            .find(".qty")
+                            .val()
+                    ) || 0;
+
+                var rate =
+                    parseFloat(
+                        $(this)
+                            .find(".rate")
+                            .val()
+                    ) || 0;
+
+                var amount =
+                    qty * rate;
+
+                $(this)
+                    .find(".amount")
+                    .val(amount.toFixed(2));
+
+                grandTotal =
+                    grandTotal + amount;
+
+            });
+
+            $("#grandTotal")
+                .val(grandTotal.toFixed(2));
+
+        }
+
+        $(".qty, .rate").keyup(function () {
+
+            calculateTotal();
+
+        });
+
+        calculateTotal();
+
+    });
+
+</script>

@@ -1,0 +1,223 @@
+﻿@model InvenTrack.Models.RequisitionCreationModel
+
+@{
+    ViewBag.Title = "Purchase Requisition";
+}
+
+<h2>Purchase Requisition</h2>
+
+@Html.Partial("_ResponsePartial")
+
+@using (Html.BeginForm())
+{
+    @Html.AntiForgeryToken()
+
+    <div class="row">
+
+        <div class="col-md-3">
+
+            <label>Requisition No</label>
+
+            @Html.TextBoxFor(
+                m => m.RequisitionCreation.ReqNo,
+
+                new
+                {
+                    @class = "form-control",
+                    @readonly = "readonly"
+                }
+            )
+
+        </div>
+
+        <div class="col-md-3">
+
+            <label>Requisition Date</label>
+
+            @Html.TextBoxFor(
+                m => m.RequisitionCreation.ReqDate,
+
+                "{0:yyyy-MM-dd}",
+
+                new
+                {
+                    @class = "form-control",
+                    @type = "date"
+                }
+            )
+
+        </div>
+
+        <div class="col-md-3">
+
+            <label>Warehouse</label>
+
+            @Html.DropDownListFor(
+                m => m.RequisitionCreation.WarehouseID,
+
+                new SelectList(
+                    Model.Warehouses,
+                    "Value",
+                    "Text"
+                ),
+
+                "Select Warehouse",
+
+                new { @class = "form-control" }
+            )
+
+        </div>
+
+    </div>
+
+    <br />
+
+    <div class="row">
+
+        <div class="col-md-12">
+
+            <label>Remarks</label>
+
+            @Html.TextAreaFor(
+                m => m.RequisitionCreation.Remarks,
+
+                new
+                {
+                    @class = "form-control"
+                }
+            )
+
+        </div>
+
+    </div>
+
+    <hr />
+
+    <table class="table table-bordered">
+
+        <thead>
+
+            <tr>
+                <th width="40%">Item</th>
+                <th width="20%">Unit</th>
+                <th width="20%">Quantity</th>
+                <th width="20%">Remarks</th>
+            </tr>
+
+        </thead>
+
+        <tbody id="detailsTableBody">
+        </tbody>
+
+    </table>
+
+    <button type="button"
+            class="btn btn-info"
+            onclick="addRow()">
+
+        Add Row
+
+    </button>
+
+    <br />
+    <br />
+
+    <button type="submit"
+            class="btn btn-success">
+
+        Save Requisition
+
+    </button>
+}
+
+<script>
+
+    var rowIndex = 0;
+
+    function addRow()
+    {
+        var items =
+            '@Html.Raw(Json.Encode(Model.Items))';
+
+        var units =
+            '@Html.Raw(Json.Encode(Model.Units))';
+
+        var itemHtml =
+            JSON.parse(items)
+            .map(x =>
+                `<option value="${x.Value}">
+                    ${x.Text}
+                </option>`
+            ).join('');
+
+        var unitHtml =
+            JSON.parse(units)
+            .map(x =>
+                `<option value="${x.Value}">
+                    ${x.Text}
+                </option>`
+            ).join('');
+
+        var row = `
+
+        <tr>
+
+            <td>
+
+                <select
+                    name="RequisitionCreationDetailsList[${rowIndex}].ItemID"
+                    class="form-control">
+
+                    <option value="">
+                        Select Item
+                    </option>
+
+                    ${itemHtml}
+
+                </select>
+
+            </td>
+
+            <td>
+
+                <select
+                    name="RequisitionCreationDetailsList[${rowIndex}].UnitID"
+                    class="form-control">
+
+                    ${unitHtml}
+
+                </select>
+
+            </td>
+
+            <td>
+
+                <input type="number"
+
+                    step="0.01"
+
+                    name="RequisitionCreationDetailsList[${rowIndex}].Quantity"
+
+                    class="form-control" />
+
+            </td>
+
+            <td>
+
+                <input type="text"
+
+                    name="RequisitionCreationDetailsList[${rowIndex}].Remarks"
+
+                    class="form-control" />
+
+            </td>
+
+        </tr>`;
+
+        $("#detailsTableBody")
+            .append(row);
+
+        rowIndex++;
+    }
+
+</script>

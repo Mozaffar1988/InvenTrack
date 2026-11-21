@@ -1,0 +1,170 @@
+@model System.Data.DataSet
+@using System.Data
+@{
+    ViewBag.Title = "Inventory Dashboard";
+    bool ok = Model != null && Model.Tables.Count >= 5 && Model.Tables[0].Rows.Count > 0;
+    DataRow k = ok ? Model.Tables[0].Rows[0] : null;
+    Func<string, decimal> kv = c => k == null || k[c] == DBNull.Value ? 0m : Convert.ToDecimal(k[c]);
+}
+<style>
+    .inv-kpi .small-box h3 { font-size: 28px; }
+    .bar-row { margin-bottom: 8px; }
+    .bar-track { background: #eef1f5; border-radius: 3px; height: 14px; }
+    .bar-fill { height: 14px; border-radius: 3px; }
+    .month-col { display: inline-block; width: 15%; text-align: center; vertical-align: bottom; }
+    .month-bars { height: 140px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+    .month-bars span { display: block; width: 14px; border-radius: 2px 2px 0 0; }
+</style>
+
+<div class="row" style="margin-bottom:10px">
+    <div class="col-md-8"><h3 style="margin-top:0">Inventory Dashboard</h3></div>
+    <div class="col-md-4 text-right">
+        <a class="btn btn-default btn-sm" href="@Url.Action("StockSummary")"><i class="fa fa-cubes"></i> Stock Summary</a>
+        <a class="btn btn-default btn-sm" href="@Url.Action("LowStock")"><i class="fa fa-warning"></i> Low Stock</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(ViewBag.Error as string))
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+
+@if (ok)
+{
+    <div class="row inv-kpi">
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-aqua"><div class="inner"><h3>@kv("TotalItems").ToString("#,##0")</h3><p>Active Items</p></div><div class="icon"><i class="fa fa-cube"></i></div>
+                <a href="@Url.Action("StockSummary")" class="small-box-footer">Stock summary <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-green"><div class="inner"><h3>@kv("StockValue").ToString("#,##0")</h3><p>Total Stock Value</p></div><div class="icon"><i class="fa fa-money"></i></div>
+                <a href="@Url.Action("Valuation")" class="small-box-footer">Valuation report <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-red"><div class="inner"><h3>@kv("LowStockItems").ToString("#,##0") <small style="color:#fff;font-size:14px">(@kv("OutOfStockItems").ToString("#,##0") out of stock)</small></h3><p>Low Stock / Reorder Items</p></div><div class="icon"><i class="fa fa-warning"></i></div>
+                <a href="@Url.Action("LowStock")" class="small-box-footer">View alerts <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-yellow"><div class="inner"><h3>@kv("PendingMR").ToString("#,##0")</h3><p>Requisitions Pending Approval</p></div><div class="icon"><i class="fa fa-file-text-o"></i></div>
+                <a href="@Url.Action("MRList", new { status = "Pending" })" class="small-box-footer">Review <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+    </div>
+    <div class="row inv-kpi">
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-purple"><div class="inner"><h3>@kv("AwaitingIssueMR").ToString("#,##0")</h3><p>Approved MR Awaiting Issue</p></div><div class="icon"><i class="fa fa-share"></i></div>
+                <a href="@Url.Action("MRList", new { status = "Approved" })" class="small-box-footer">View <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-teal"><div class="inner"><h3>@kv("OpenWorkOrders").ToString("#,##0")</h3><p>Open Work Orders</p></div><div class="icon"><i class="fa fa-industry"></i></div>
+                <a href="@Url.Action("WOList")" class="small-box-footer">View <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-blue"><div class="inner"><h3>@kv("TodayIssues").ToString("#,##0")</h3><p>Stock Issues Today</p></div><div class="icon"><i class="fa fa-sign-out"></i></div>
+                <a href="@Url.Action("IssueList")" class="small-box-footer">View <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+            <div class="small-box bg-maroon"><div class="inner"><h3>@kv("DraftVerifications").ToString("#,##0")</h3><p>Draft Physical Verifications</p></div><div class="icon"><i class="fa fa-check-square-o"></i></div>
+                <a href="@Url.Action("PVList", new { status = "Draft" })" class="small-box-footer">View <i class="fa fa-arrow-circle-right"></i></a></div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="box box-danger">
+                <div class="box-header with-border"><h3 class="box-title">Low stock alerts</h3></div>
+                <div class="box-body no-padding">
+                    <table class="table table-condensed">
+                        <thead><tr><th>Item</th><th class="text-right">Reorder level</th><th class="text-right">Balance</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (DataRow r in Model.Tables[1].Rows)
+                            {
+                                string st = Convert.ToString(r["AlertStatus"]);
+                                <tr>
+                                    <td>@r["ItemCode"] - @r["ItemName"]</td>
+                                    <td class="text-right">@Convert.ToDecimal(r["ReorderLevel"]).ToString("#,##0.##")</td>
+                                    <td class="text-right">@Convert.ToDecimal(r["Balance"]).ToString("#,##0.##") @r["UnitName"]</td>
+                                    <td><span class="label @(st == "Out of Stock" ? "label-danger" : st == "Below Minimum" ? "label-warning" : "label-info")">@st</span></td>
+                                </tr>
+                            }
+                            @if (Model.Tables[1].Rows.Count == 0) { <tr><td colspan="4" class="text-center text-muted">All items are above reorder level.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="box box-success">
+                <div class="box-header with-border"><h3 class="box-title">Stock value by warehouse</h3></div>
+                <div class="box-body">
+                    @{
+                        decimal maxV = 0;
+                        foreach (DataRow r in Model.Tables[2].Rows) { maxV = Math.Max(maxV, Math.Abs(Convert.ToDecimal(r["StockValue"]))); }
+                    }
+                    @foreach (DataRow r in Model.Tables[2].Rows)
+                    {
+                        decimal v = Convert.ToDecimal(r["StockValue"]);
+                        int pct = maxV == 0 ? 0 : (int)Math.Round(Math.Abs(v) * 100 / maxV);
+                        <div class="bar-row">
+                            <div><strong>@r["WarehouseName"]</strong> <span class="pull-right">@v.ToString("#,##0.00")</span></div>
+                            <div class="bar-track"><div class="bar-fill bg-green" style="width:@(pct)%"></div></div>
+                        </div>
+                    }
+                    @if (Model.Tables[2].Rows.Count == 0) { <p class="text-muted text-center">No stock recorded yet.</p> }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="box box-primary">
+                <div class="box-header with-border"><h3 class="box-title">Last 6 months - received vs issued (qty)</h3></div>
+                <div class="box-body">
+                    @{
+                        decimal maxQ = 1;
+                        foreach (DataRow r in Model.Tables[3].Rows) { maxQ = Math.Max(maxQ, Math.Max(Convert.ToDecimal(r["InQty"]), Convert.ToDecimal(r["OutQty"]))); }
+                    }
+                    <div style="white-space:nowrap">
+                        @foreach (DataRow r in Model.Tables[3].Rows)
+                        {
+                            decimal i = Convert.ToDecimal(r["InQty"]), o = Convert.ToDecimal(r["OutQty"]);
+                            string inTxt = i.ToString("#,##0.##"), outTxt = o.ToString("#,##0.##");
+                            <div class="month-col">
+                                <div class="month-bars">
+                                    <span class="bg-green" title="Received @inTxt" style="height:@(Math.Max(2, (int)(i * 130 / maxQ)))px"></span>
+                                    <span class="bg-red" title="Issued @outTxt" style="height:@(Math.Max(2, (int)(o * 130 / maxQ)))px"></span>
+                                </div>
+                                <small>@r["MonthLabel"]</small>
+                            </div>
+                        }
+                    </div>
+                    <p class="text-muted" style="margin-top:8px"><span class="label bg-green">Received (GRN)</span> <span class="label bg-red">Issued</span></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="box box-default">
+                <div class="box-header with-border"><h3 class="box-title">Recent stock movements</h3></div>
+                <div class="box-body no-padding">
+                    <table class="table table-condensed">
+                        <thead><tr><th>Date</th><th>Type</th><th>Item</th><th>Warehouse</th><th class="text-right">Qty</th></tr></thead>
+                        <tbody>
+                            @foreach (DataRow r in Model.Tables[4].Rows)
+                            {
+                                decimal q = Convert.ToDecimal(r["TransactionQty"]);
+                                <tr>
+                                    <td>@Convert.ToDateTime(r["TransactionDate"]).ToString("dd-MMM HH:mm")</td>
+                                    <td>@r["DocumentTypeName"]</td>
+                                    <td>@r["ItemName"]</td>
+                                    <td>@r["WarehouseName"]</td>
+                                    <td class="text-right" style="color:@(q < 0 ? "#dd4b39" : "#00a65a")">@(q > 0 ? "+" : "")@q.ToString("#,##0.##")</td>
+                                </tr>
+                            }
+                            @if (Model.Tables[4].Rows.Count == 0) { <tr><td colspan="5" class="text-center text-muted">No movements yet.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}

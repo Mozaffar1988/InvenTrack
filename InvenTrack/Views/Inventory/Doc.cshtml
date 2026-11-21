@@ -1,0 +1,160 @@
+@model InvenTrack.Models.Inventory.DocPage
+@using InvenTrack.Models.Inventory
+@{
+    ViewBag.Title = Model.Title;
+    string statusCss = "label-info";
+    switch (Model.Status)
+    {
+        case "Approved": case "Issued": case "Completed": case "Posted": case "Released": statusCss = "label-success"; break;
+        case "Rejected": case "Cancelled": statusCss = "label-danger"; break;
+        case "Pending": case "Draft": case "Planned": statusCss = "label-warning"; break;
+    }
+    var cfg = new
+    {
+        docType = Model.DocType,
+        id = Model.Id,
+        readOnly = Model.ReadOnly,
+        saveUrl = Model.SaveUrl,
+        qtyLabel = Model.QtyLabel,
+        info1Label = Model.Info1Label,
+        info2Label = Model.Info2Label,
+        showRate = Model.ShowRate,
+        allowNegative = Model.AllowNegative,
+        allowZero = Model.AllowZero,
+        stockField = Model.StockWarehouseField,
+        items = Model.Items.Select(i => new { id = i.Value, text = i.Text, unit = i.Extra }),
+        fields = Model.Fields.Select(f => new { name = f.Name, label = f.Label, type = f.Type, required = f.Required }),
+        lines = Model.Lines,
+        urls = new
+        {
+            approve = Url.Action("ApproveMR"),
+            post = Url.Action("PostPV"),
+            mrLines = Url.Action("MRLines"),
+            woLines = Url.Action("WOLines"),
+            whItems = Url.Action("WarehouseItems"),
+            itemStock = Url.Action("ItemStock")
+        }
+    };
+}
+
+@Html.Partial("_PrintHeader", Model.Title, new ViewDataDictionary { { "PrintOnly", true } })
+
+<div class="row" style="margin-bottom:10px">
+    <div class="col-md-8">
+        <h3 style="margin-top:0">
+            @Model.Title
+            @if (!string.IsNullOrEmpty(Model.Status)) { <span class="label @statusCss" style="font-size:12px;vertical-align:middle">@Model.Status</span> }
+        </h3>
+    </div>
+    <div class="col-md-4 text-right no-print">
+        @if (Model.Id > 0)
+        {
+            <button type="button" class="btn btn-default" onclick="window.print()"><i class="fa fa-print"></i> Print</button>
+        }
+        <a class="btn btn-default" href="@Model.ListUrl"><i class="fa fa-list"></i> List</a>
+    </div>
+</div>
+
+<div id="msg"></div>
+@if (!string.IsNullOrEmpty(Model.Note)) { <div class="alert alert-info">@Model.Note</div> }
+@if (!string.IsNullOrEmpty(Model.ApprovalInfo)) { <div class="alert alert-success">@Model.ApprovalInfo</div> }
+@Html.AntiForgeryToken()
+
+<div class="box box-primary">
+    <div class="box-body">
+        <div class="row">
+            @foreach (var f in Model.Fields)
+            {
+                <div class="col-md-@f.Col col-sm-6" style="margin-bottom:10px">
+                    <label>@f.Label @if (f.Required && !Model.ReadOnly) { <span class="text-danger">*</span> }</label>
+                    @if (f.Type == "readonly")
+                    {
+                        <input class="form-control input-sm" id="f_@f.Name" value="@f.Value" readonly />
+                    }
+                    else if (f.Type == "select")
+                    {
+                        <select class="form-control input-sm" id="f_@f.Name" @(Model.ReadOnly ? "disabled" : "")>
+                            @foreach (var o in f.Options)
+                            {
+                                <option value="@o.Value" @(o.Value == (f.Value ?? "") ? "selected" : "")>@o.Text</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input class="form-control input-sm" id="f_@f.Name" type="@(f.Type == "number" ? "number" : f.Type == "date" ? "date" : "text")" @(f.Type == "number" ? "step=any min=0" : "")
+                               value="@f.Value" @(Model.ReadOnly ? "readonly" : "") />
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="box box-solid">
+    <div class="box-header with-border">
+        <h3 class="box-title">Items</h3>
+        @if (!Model.ReadOnly)
+        {
+            <div class="box-tools">
+                <button type="button" class="btn btn-xs btn-default" id="btnLoadWH" style="@(Model.CanLoadWarehouseItems ? "" : "display:none")"><i class="fa fa-download"></i> Load all items of warehouse</button>
+                <button type="button" class="btn btn-xs btn-default" id="btnLoadWO" style="display:none"><i class="fa fa-download"></i> Load pending work order materials</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btnAdd"><i class="fa fa-plus"></i> Add item</button>
+            </div>
+        }
+    </div>
+    <div class="box-body table-responsive no-padding">
+        <table class="table table-bordered table-condensed" id="lines">
+            <thead>
+                <tr>
+                    <th style="width:40px">#</th>
+                    <th>Item</th>
+                    <th style="width:90px">Unit</th>
+                    @if (!string.IsNullOrEmpty(Model.Info1Label)) { <th class="text-right" style="width:120px">@Model.Info1Label</th> }
+                    @if (!string.IsNullOrEmpty(Model.Info2Label)) { <th class="text-right" style="width:120px">@Model.Info2Label</th> }
+                    <th style="width:140px">@Model.QtyLabel</th>
+                    @if (Model.ShowRate) { <th style="width:120px">Rate</th> }
+                    <th>Remarks</th>
+                    @if (!Model.ReadOnly) { <th style="width:44px"></th> }
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.CanApprove)
+{
+    <div class="box box-warning">
+        <div class="box-header with-border"><h3 class="box-title">Approval</h3></div>
+        <div class="box-body">
+            <label>Remarks (required for rejection)</label>
+            <input class="form-control input-sm" id="apprRemarks" maxlength="500" />
+        </div>
+        <div class="box-footer">
+            <button type="button" class="btn btn-success" id="btnApprove"><i class="fa fa-check"></i> Approve</button>
+            <button type="button" class="btn btn-danger" id="btnReject"><i class="fa fa-times"></i> Reject</button>
+        </div>
+    </div>
+}
+
+<div style="margin-bottom:30px">
+    @if (!Model.ReadOnly)
+    {
+        <button type="button" class="btn btn-primary" id="btnSave"><i class="fa fa-save"></i> @(Model.DocType == "pv" ? "Save Draft" : "Save")</button>
+    }
+    @if (Model.CanPost)
+    {
+        <button type="button" class="btn btn-success" id="btnPost"><i class="fa fa-check-circle"></i> Post &amp; Adjust Stock</button>
+    }
+    @if (Model.DocType == "mr" && Model.ReadOnly && (Model.Status == "Approved" || Model.Status == "Partially Issued"))
+    {
+        <a class="btn btn-warning" href="@Url.Action("Issue", new { id = 0, req = Model.Id })"><i class="fa fa-share"></i> Issue Stock</a>
+    }
+    <a class="btn btn-default" href="@Model.ListUrl">Close</a>
+</div>
+
+@section scripts {
+    <script>window.INV = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(cfg, new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml }));</script>
+    <script src="@Url.Content("~/Scripts/Inventory/inv.js")?v=1"></script>
+}

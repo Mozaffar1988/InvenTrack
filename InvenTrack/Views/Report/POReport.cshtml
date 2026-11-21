@@ -1,0 +1,396 @@
+﻿@model InvenTrack.Models.PurchaseOrder.POReportModel
+@using System.Linq
+
+@{
+    ViewBag.Title = "Purchase Order Report";
+}
+@Html.Partial("_PrintHeader", "Purchase Order Report", new ViewDataDictionary { { "PrintOnly", true } })
+<h2>
+    Purchase Order Report
+</h2>
+
+@using (
+Html.BeginForm(
+"POReport",
+"Report",
+FormMethod.Post))
+{
+
+<div class="panel panel-default">
+
+    <div class="panel-heading">
+
+        <strong>
+            Search Filter
+        </strong>
+
+    </div>
+
+    <div class="panel-body">
+
+        <div class="row">
+
+            <div class="col-md-2">
+
+                <label>
+                    From Date
+                </label>
+
+                @Html.TextBoxFor(
+                    m => m.FromDate,
+                    "{0:yyyy-MM-dd}",
+                    new
+                    {
+                        @class = "form-control",
+                        type = "date"
+                    })
+
+            </div>
+
+            <div class="col-md-2">
+
+                <label>
+                    To Date
+                </label>
+
+                @Html.TextBoxFor(
+                    m => m.ToDate,
+                    "{0:yyyy-MM-dd}",
+                    new
+                    {
+                        @class = "form-control",
+                        type = "date"
+                    })
+
+            </div>
+
+            <div class="col-md-2">
+
+                <label>
+                    Company
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.CompanyID,
+
+                    new SelectList(
+                        Model.Companies,
+                        "Value",
+                        "Text"),
+
+                    "All Company",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+            <div class="col-md-2">
+
+                <label>
+                    Supplier
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.SupplierID,
+
+                    new SelectList(
+                        Model.Suppliers,
+                        "Value",
+                        "Text"),
+
+                    "All Supplier",
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+            <div class="col-md-2">
+
+                <label>
+                    PO No
+                </label>
+
+                @Html.TextBoxFor(
+    m => m.PONo,
+    new
+    {
+        @class = "form-control",
+        id = "txtPONo"
+    })
+
+            </div>
+
+            <div class="col-md-2">
+
+                <label>
+                    Status
+                </label>
+
+                @Html.DropDownListFor(
+                    m => m.Status,
+
+                    new List<SelectListItem>
+                    {
+                        new SelectListItem
+                        {
+                            Text = "All",
+                            Value = "All"
+                        },
+
+                        new SelectListItem
+                        {
+                            Text = "Pending",
+                            Value = "Pending"
+                        },
+
+                        new SelectListItem
+                        {
+                            Text = "Approved",
+                            Value = "Approved"
+                        },
+
+                        new SelectListItem
+                        {
+                            Text = "Rejected",
+                            Value = "Rejected"
+                        }
+                    },
+
+                    new
+                    {
+                        @class = "form-control"
+                    })
+
+            </div>
+
+        </div>
+
+        <br />
+
+        <button type="submit"
+                class="btn btn-primary">
+
+            Search
+
+        </button>
+
+        <button type="submit"
+                formaction="@Url.Action("ExportPOReport","Report")"
+                class="btn btn-success">
+
+            Export To Excel
+
+        </button>
+
+    </div>
+
+</div>
+
+}
+
+<hr />
+
+<table class="table table-bordered table-striped table-hover">
+
+    <thead>
+
+        <tr style="background:#d9edf7">
+
+            <th>
+                PO No
+            </th>
+
+            <th>
+                PO Date
+            </th>
+
+            <th>
+                Company
+            </th>
+
+            <th>
+                Supplier
+            </th>
+
+            <th>
+                Amount
+            </th>
+
+            <th>
+                Status
+            </th>
+
+            <th>
+                Created By
+            </th>
+
+            <th>
+                Approved By
+            </th>
+
+        </tr>
+
+    </thead>
+
+    <tbody>
+
+        @if (
+            Model.Data != null
+            &&
+            Model.Data.Count > 0)
+        {
+            foreach (
+                var item
+                in Model.Data)
+            {
+                <tr>
+
+                    <td>
+
+                        <a href="@Url.Action(
+                                "POSheet",
+                                "PurchaseOrder",
+                                new
+                                {
+                                    id = item.POID
+                                })"
+                           target="_blank">
+
+                            @item.PONo
+
+                        </a>
+
+                    </td>
+
+                    <td>
+
+                        @item.PODate.ToString("dd/MMMM/yyyy")
+
+                    </td>
+
+                    <td>
+
+                        @item.CompanyName
+
+                    </td>
+
+                    <td>
+
+                        @item.SupplierName
+
+                    </td>
+
+                    <td align="right">
+
+                        @String.Format("{0:#,##0.00}", item.TotalAmount)
+
+                    </td>
+
+                    <td>
+
+                        @item.Status
+
+                    </td>
+
+                    <td>
+
+                        @item.CreatedBy
+
+                    </td>
+
+                    <td>
+
+                        @item.ApprovedBy
+
+                    </td>
+
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+
+                <td colspan="8"
+                    align="center">
+
+                    No Data Found
+
+                </td>
+
+            </tr>
+        }
+
+    </tbody>
+
+    @{
+        decimal grandTotal = 0;
+
+        if (Model.Data != null)
+        {
+            grandTotal =
+                Model.Data.Sum(
+                    x => x.TotalAmount);
+        }
+    }
+    <tfoot>
+
+        <tr style="background:#f5f5f5">
+
+            <td colspan="4"
+                align="right">
+
+                <b>Grand Total</b>
+
+            </td>
+
+            <td align="right">
+
+                <b>
+
+                    @grandTotal.ToString("#,##0.00")
+
+                </b>
+
+            </td>
+
+            <td colspan="3"></td>
+
+        </tr>
+
+    </tfoot>
+
+</table>
+@section scripts{
+
+<link rel="stylesheet"
+      href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" />
+
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+
+<script>
+
+$(function () {
+
+    $("#txtPONo").autocomplete({
+
+        source:
+        '@Url.Action(
+            "GetPONumbers",
+            "Report")',
+
+        minLength: 1
+
+    });
+
+});
+
+</script>
+
+}

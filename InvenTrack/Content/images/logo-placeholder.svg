@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Company logo placeholder">
+  <rect width="64" height="64" rx="14" fill="#0d7a6f"/>
+  <path d="M32 13 L50 23 L50 41 L32 51 L14 41 L14 23 Z" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M14 23 L32 33 L50 23 M32 33 L32 51" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" opacity="0.85"/>
+</svg>

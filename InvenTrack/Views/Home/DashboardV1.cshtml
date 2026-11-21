@@ -1,0 +1,407 @@
+﻿@model InvenTrack.Models.Dashboard.DashboardViewModel
+@{
+    ViewBag.Title = "Dashboard";
+    ViewBag.HideContentHeader = true;
+
+    var k = Model.Kpi;
+    var company = InvenTrack.Services.CompanySettingsService.Current;
+    string cur = company.Currency;
+    Func<decimal, string> n0 = v => v.ToString("#,##0");
+    Func<decimal, string> n2 = v => v.ToString("#,##0.##");
+    Func<DateTime?, string> d = v => v.HasValue ? v.Value.ToString("dd MMM yyyy") : "-";
+
+    int hour = DateTime.Now.Hour;
+    string greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    string firstName = string.IsNullOrWhiteSpace(Model.UserFullName) ? "" : ", " + Model.UserFullName.Split(' ')[0];
+
+    int poTotal = Model.POStatus.Sum(s => s.POCount);
+    int approvalRate = poTotal == 0 ? 0 : (int)Math.Round(k.ApprovedPO * 100.0 / poTotal);
+    decimal receivedRate = k.TotalPOValue == 0 ? 0 : Math.Min(100, Math.Round(k.TotalGRNValue * 100 / k.TotalPOValue));
+
+    Func<int, string> ageClass = days => days > 30 ? "pill-bad" : days > 7 ? "pill-warn" : "pill-ok";
+
+    var chartData = new
+    {
+        trend = Model.Trend.Select(t => new { label = t.MonthLabel, poValue = t.POValue, grnValue = t.GRNValue, req = t.RequisitionCount, po = t.POCount, grn = t.GRNCount }),
+        status = Model.POStatus.Select(s => new { status = s.Status, count = s.POCount, value = s.POValue })
+    };
+}
+@section styles {
+    <link href="~/Content/dashboard.css" rel="stylesheet" />
+}
+
+<div class="db">
+
+    <!-- ===== Header ===== -->
+    <div class="db-head">
+        <div>
+            <h1 class="db-title">@(greeting + firstName)</h1>
+            <p class="db-sub">
+                <strong>@company.CompanyName</strong> &middot; overview for
+                <strong>@Model.FromDate.ToString("dd MMM yyyy")</strong> &ndash; <strong>@Model.ToDate.ToString("dd MMM yyyy")</strong>
+            </p>
+        </div>
+        <form class="db-filter" method="get" action="@Url.Action("DashboardV1", "Home")">
+            <label>
+                <span>From</span>
+                <input type="date" name="fromDate" class="form-control" value="@Model.FromDate.ToString("yyyy-MM-dd")" />
+            </label>
+            <label>
+                <span>To</span>
+                <input type="date" name="toDate" class="form-control" value="@Model.ToDate.ToString("yyyy-MM-dd")" />
+            </label>
+            <button type="submit" class="btn btn-primary"><i class="fa fa-filter"></i> Apply</button>
+            <a href="@Url.Action("DashboardV1", "Home")" class="btn btn-default" title="Reset to year to date"><i class="fa fa-refresh"></i></a>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger"><i class="fa fa-exclamation-triangle"></i> @Model.ErrorMessage</div>
+    }
+
+    <!-- ===== Quick actions ===== -->
+    <div class="db-actions">
+        <a href="@Url.Action("Requisition", "Requisition")" class="db-action"><i class="fa fa-file-text-o"></i> New requisition</a>
+        <a href="@Url.Action("Create", "PurchaseOrder")" class="db-action"><i class="fa fa-shopping-cart"></i> New purchase order</a>
+        <a href="@Url.Action("PendingPOApproval", "PurchaseOrder")" class="db-action"><i class="fa fa-check-square-o"></i> Approve POs</a>
+        <a href="@Url.Action("PendingPOForGRN", "GRN")" class="db-action"><i class="fa fa-truck"></i> Receive goods</a>
+        <a href="@Url.Action("POReport", "Report")" class="db-action"><i class="fa fa-bar-chart"></i> PO report</a>
+    </div>
+
+    <!-- ===== Workflow: what needs attention ===== -->
+    <h2 class="db-section">Needs attention</h2>
+    <div class="db-flow">
+        <a class="db-stage" href="@Url.Action("Create", "PurchaseOrder")">
+            <div class="db-stage-top"><span class="db-step">1</span> Requisition</div>
+            <div class="db-stage-num">@k.PendingRequisition</div>
+            <div class="db-stage-label">requisitions waiting for PO</div>
+            <div class="db-stage-foot">@k.PendingRequisitionLines open item lines <i class="fa fa-arrow-right"></i></div>
+        </a>
+        <a class="db-stage @(k.PendingPOApproval > 0 ? "is-warn" : "")" href="@Url.Action("PendingPOApproval", "PurchaseOrder")">
+            <div class="db-stage-top"><span class="db-step">2</span> PO approval</div>
+            <div class="db-stage-num">@k.PendingPOApproval</div>
+            <div class="db-stage-label">purchase orders to approve</div>
+            <div class="db-stage-foot">Value @cur @n0(k.PendingPOApprovalValue) <i class="fa fa-arrow-right"></i></div>
+        </a>
+        <a class="db-stage" href="@Url.Action("PendingPOForGRN", "GRN")">
+            <div class="db-stage-top"><span class="db-step">3</span> Goods receiving</div>
+            <div class="db-stage-num">@k.PendingGRNPO</div>
+            <div class="db-stage-label">approved POs not fully received</div>
+            <div class="db-stage-foot">@n2(k.PendingGRNQty) qty outstanding <i class="fa fa-arrow-right"></i></div>
+        </a>
+        <a class="db-stage @(k.LowStockItem > 0 ? "is-bad" : "")" href="@Url.Action("Create", "ItemSetup")">
+            <div class="db-stage-top"><span class="db-step">4</span> Store stock</div>
+            <div class="db-stage-num">@k.LowStockItem</div>
+            <div class="db-stage-label">items at or below reorder level</div>
+            <div class="db-stage-foot">of @k.ActiveItem active items <i class="fa fa-arrow-right"></i></div>
+        </a>
+    </div>
+
+    <!-- ===== Period totals ===== -->
+    <h2 class="db-section">Selected period</h2>
+    <div class="db-stats">
+        <div class="db-stat">
+            <div class="db-stat-label">Requisitions raised</div>
+            <div class="db-stat-value">@k.TotalRequisition</div>
+        </div>
+        <div class="db-stat">
+            <div class="db-stat-label">Purchase orders</div>
+            <div class="db-stat-value">@k.TotalPO</div>
+            <div class="db-stat-meta">@k.ApprovedPO approved &middot; @k.RejectedPO rejected</div>
+        </div>
+        <div class="db-stat">
+            <div class="db-stat-label">PO value (@cur)</div>
+            <div class="db-stat-value">@n0(k.TotalPOValue)</div>
+            <div class="db-stat-meta">excluding rejected</div>
+        </div>
+        <div class="db-stat">
+            <div class="db-stat-label">GRNs posted</div>
+            <div class="db-stat-value">@k.TotalGRN</div>
+            <div class="db-stat-meta">@n2(k.TotalReceivedQty) qty received</div>
+        </div>
+        <div class="db-stat">
+            <div class="db-stat-label">Received value (@cur)</div>
+            <div class="db-stat-value">@n0(k.TotalGRNValue)</div>
+            <div class="db-meter" title="@receivedRate% of PO value received"><span style="width:@(receivedRate.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+            <div class="db-stat-meta">@receivedRate% of PO value</div>
+        </div>
+    </div>
+
+    <!-- ===== Charts ===== -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Monthly purchasing vs receiving</h3>
+                        <p>Last 12 months up to @Model.ToDate.ToString("MMM yyyy")</p>
+                    </div>
+                    <div class="db-toggle" id="trendToggle">
+                        <button type="button" class="active" data-mode="value">Value</button>
+                        <button type="button" data-mode="count">Documents</button>
+                    </div>
+                </div>
+                <div class="db-legend" id="trendLegend"></div>
+                <div class="db-chart" id="trendChart" role="img" aria-label="Monthly purchase order and goods receipt chart"></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>PO status</h3>
+                        <p>@approvalRate% of POs approved in period</p>
+                    </div>
+                </div>
+                <div class="db-donut-wrap">
+                    <div id="statusChart" class="db-donut" role="img" aria-label="Purchase order status chart"></div>
+                    <ul class="db-donut-legend">
+                        @foreach (var s in Model.POStatus)
+                        {
+                            <li>
+                                <span class="sw sw-@s.Status.ToLower()"></span>
+                                <span class="nm">@s.Status</span>
+                                <span class="ct">@s.POCount</span>
+                                <span class="vl">@n0(s.POValue)</span>
+                            </li>
+                        }
+                        @if (!Model.POStatus.Any())
+                        {
+                            <li class="text-muted">No purchase orders in this period.</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Work queues ===== -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>POs waiting for approval</h3>
+                        <p>Oldest first</p>
+                    </div>
+                    <a href="@Url.Action("PendingPOApproval", "PurchaseOrder")" class="db-link">Open approvals <i class="fa fa-angle-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table db-table">
+                        <thead><tr><th>PO No</th><th>Supplier</th><th class="text-right">Value (@cur)</th><th class="text-right">Waiting</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in Model.PendingApprovals)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="@Url.Action("POSheet", "PurchaseOrder", new { id = p.POID })" class="db-doc">@p.PONo</a>
+                                        <div class="db-cell-sub">@d(p.PODate) &middot; @p.CreatedBy</div>
+                                    </td>
+                                    <td>@p.SupplierName</td>
+                                    <td class="text-right num">@n0(p.POValue)</td>
+                                    <td class="text-right"><span class="pill @ageClass(p.DaysPending)">@p.DaysPending d</span></td>
+                                </tr>
+                            }
+                            @if (!Model.PendingApprovals.Any())
+                            {
+                                <tr><td colspan="4" class="db-empty"><i class="fa fa-check-circle"></i> Nothing waiting for approval.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Requisitions waiting for PO</h3>
+                        <p>Quantity not yet ordered</p>
+                    </div>
+                    <a href="@Url.Action("Create", "PurchaseOrder")" class="db-link">Create PO <i class="fa fa-angle-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table db-table">
+                        <thead><tr><th>Requisition</th><th>Store</th><th class="text-right">Balance qty</th><th class="text-right">Waiting</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.PendingRequisitions)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="@Url.Action("RequisitionSheet", "Requisition", new { id = r.ReqID })" class="db-doc">@r.ReqNo</a>
+                                        <div class="db-cell-sub">@d(r.ReqDate) &middot; @r.OpenLines line(s)</div>
+                                    </td>
+                                    <td>@(string.IsNullOrEmpty(r.WarehouseName) ? "-" : r.WarehouseName)</td>
+                                    <td class="text-right num">@n2(r.BalanceQty)<div class="db-cell-sub">of @n2(r.ReqQty)</div></td>
+                                    <td class="text-right"><span class="pill @ageClass(r.DaysPending)">@r.DaysPending d</span></td>
+                                </tr>
+                            }
+                            @if (!Model.PendingRequisitions.Any())
+                            {
+                                <tr><td colspan="4" class="db-empty"><i class="fa fa-check-circle"></i> All requisitions are ordered.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Approved POs waiting for goods</h3>
+                        <p>Receipt progress by PO</p>
+                    </div>
+                    <a href="@Url.Action("PendingPOForGRN", "GRN")" class="db-link">Receive goods <i class="fa fa-angle-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table db-table">
+                        <thead><tr><th>PO No</th><th>Supplier</th><th style="width:34%">Received</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var g in Model.PendingGRN)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="@Url.Action("POSheet", "PurchaseOrder", new { id = g.POID })" class="db-doc">@g.PONo</a>
+                                        <div class="db-cell-sub">@d(g.PODate)</div>
+                                    </td>
+                                    <td>@g.SupplierName</td>
+                                    <td>
+                                        <div class="db-meter"><span style="width:@(Math.Min(100, g.ReceivedPercent).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                                        <div class="db-cell-sub">@n2(g.ReceivedQty) / @n2(g.POQty) &middot; @n2(g.BalanceQty) left</div>
+                                    </td>
+                                    <td class="text-right"><a href="@Url.Action("CreateGRN", "GRN", new { id = g.POID })" class="btn btn-default btn-xs">GRN</a></td>
+                                </tr>
+                            }
+                            @if (!Model.PendingGRN.Any())
+                            {
+                                <tr><td colspan="4" class="db-empty"><i class="fa fa-check-circle"></i> All approved POs are received.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Stock position</h3>
+                        <p>Lowest stock against reorder level first</p>
+                    </div>
+                    <a href="@Url.Action("Create", "ItemSetup")" class="db-link">Items <i class="fa fa-angle-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table db-table">
+                        <thead><tr><th>Item</th><th class="text-right">In stock</th><th class="text-right">Reorder at</th><th class="text-right">Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.Stock)
+                            {
+                                string cls = s.StockStatus == "Critical" ? "pill-bad" : s.StockStatus == "Reorder" ? "pill-warn" : "pill-ok";
+                                <tr>
+                                    <td>
+                                        <strong class="db-item">@s.ItemName</strong>
+                                        <div class="db-cell-sub">@s.CategoryName</div>
+                                    </td>
+                                    <td class="text-right num">@n2(s.CurrentStock) <span class="db-unit">@s.UnitName</span></td>
+                                    <td class="text-right num">@(s.ReOrderLevel > 0 ? n2(s.ReOrderLevel) : "-")</td>
+                                    <td class="text-right"><span class="pill @cls">@s.StockStatus</span></td>
+                                </tr>
+                            }
+                            @if (!Model.Stock.Any())
+                            {
+                                <tr><td colspan="4" class="db-empty">No active items.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Latest goods receipts</h3>
+                        <p>Most recent GRNs</p>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table db-table">
+                        <thead><tr><th>GRN No</th><th>PO No</th><th>Supplier</th><th class="text-right">Qty</th><th class="text-right">Value (@cur)</th><th class="text-right">Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in Model.RecentGRN)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="@Url.Action("PermanentReceivingReport", "GRN", new { id = g.GRNID })" class="db-doc">@g.GRNNo</a>
+                                        <div class="db-cell-sub">@d(g.GRNDate)</div>
+                                    </td>
+                                    <td>@g.PONo</td>
+                                    <td>@g.SupplierName</td>
+                                    <td class="text-right num">@n2(g.ReceiveQty)</td>
+                                    <td class="text-right num">@n0(g.GRNValue)</td>
+                                    <td class="text-right"><span class="pill @(g.Status == "Approved" ? "pill-ok" : "pill-info")">@g.Status</span></td>
+                                </tr>
+                            }
+                            @if (!Model.RecentGRN.Any())
+                            {
+                                <tr><td colspan="6" class="db-empty">No goods received yet.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div>
+                        <h3>Top suppliers</h3>
+                        <p>By PO value in period (@cur)</p>
+                    </div>
+                </div>
+                @{ decimal topMax = Model.TopSuppliers.Any() ? Model.TopSuppliers.Max(s => s.POValue) : 0; }
+                <ul class="db-rank">
+                    @foreach (var s in Model.TopSuppliers)
+                    {
+                        decimal pct = topMax == 0 ? 0 : Math.Round(s.POValue * 100 / topMax, 1);
+                        <li>
+                            <div class="db-rank-row">
+                                <span class="nm">@s.SupplierName</span>
+                                <span class="vl">@n0(s.POValue)</span>
+                            </div>
+                            <div class="db-bar"><span style="width:@pct.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                            <div class="db-cell-sub">@s.POCount PO(s) &middot; @n0(s.ReceivedValue) received</div>
+                        </li>
+                    }
+                    @if (!Model.TopSuppliers.Any())
+                    {
+                        <li class="db-empty">No purchase orders in this period.</li>
+                    }
+                </ul>
+                <div class="db-mini">
+                    <div><span>@k.ActiveSupplier</span> active suppliers</div>
+                    <div><span>@k.TotalBuyer</span> buyers</div>
+                    <div><span>@k.ActiveItem</span> items</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        window.DASHBOARD_DATA = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(chartData, new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml }));
+    </script>
+    <script src="~/Scripts/Home/Dashboard.js"></script>
+}
