@@ -1,4 +1,6 @@
 ﻿using System;
+using InvenTrack.Extensions;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data.SqlClient;
@@ -47,7 +49,7 @@ namespace InvenTrack.Controllers
                 {
                     FromDate = fromDate ?? new DateTime(DateTime.Today.Year, 1, 1),
                     ToDate = toDate ?? DateTime.Today,
-                    ErrorMessage = "Dashboard data could not be loaded: " + ex.Message
+                    ErrorMessage = ErrorHelper.Friendly(ex, "load the dashboard")
                 };
             }
 
@@ -66,7 +68,7 @@ namespace InvenTrack.Controllers
         }
 
         [HttpPost]
-        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
         public ActionResult Login(LoginViewModel user)
         {
             if (!ModelState.IsValid)
@@ -77,6 +79,8 @@ namespace InvenTrack.Controllers
             int userId = -1;
             string loginMessage = "Username and/or password is incorrect.";
 
+            try
+            {
             using (SqlConnection con =
                 new SqlConnection(SqlCon))
             {
@@ -155,6 +159,13 @@ namespace InvenTrack.Controllers
                     con.Close();
                 }
             }
+            }
+            catch (SqlException ex)
+            {
+                // database down / wrong connection string: say so instead of an error page
+                userId = -1;
+                loginMessage = ErrorHelper.Friendly(ex, "sign in");
+            }
 
             if (userId == 1)
             {
@@ -174,199 +185,6 @@ namespace InvenTrack.Controllers
 
         #endregion
 
-        #region DASHBOARD DATA
-
-        public GenaralStoreDashboard
-            GetPendingRequisitionDashboard()
-        {
-            GenaralStoreDashboard dashboard =
-                new GenaralStoreDashboard();
-
-            List<GeneralStorePendingGRNDashboard>
-                requisitionList =
-                new List<GeneralStorePendingGRNDashboard>();
-
-            using (SqlConnection con =
-                new SqlConnection(SqlCon))
-            {
-                string query = @"
-
-                SELECT
-
-                    R.ID,
-                    R.ReqNo,
-                    R.ReqDate,
-                    W.WarehouseName,
-                    R.Remarks,
-                    R.CreationDate
-
-                FROM Requisition R
-
-                LEFT JOIN Warehouse_Setup W
-                    ON R.WarehouseID = W.ID
-
-                WHERE R.Status = 'Pending'
-
-                ORDER BY R.ID DESC";
-
-                SqlCommand cmd =
-                    new SqlCommand(query, con);
-
-                con.Open();
-
-                SqlDataReader dr =
-                    cmd.ExecuteReader();
-
-                while (dr.Read())
-                {
-                    GeneralStorePendingGRNDashboard obj =
-                        new GeneralStorePendingGRNDashboard();
-
-                    obj.Id =
-                        Convert.ToInt32(dr["ID"]);
-
-                    obj.OrderNo =
-                        dr["ReqNo"].ToString();
-
-                    obj.Buyer =
-                        dr["WarehouseName"]
-                        .ToString();
-
-                    obj.RequitionDate =
-                        Convert.ToDateTime(
-                            dr["ReqDate"]
-                        );
-
-                    obj.CreationDate =
-                        Convert.ToDateTime(
-                            dr["CreationDate"]
-                        );
-
-                    obj.Remarks =
-                        dr["Remarks"].ToString();
-
-                    requisitionList.Add(obj);
-                }
-
-                con.Close();
-            }
-
-            dashboard.pendingGRNList =
-                requisitionList;
-
-            dashboard.TotalNoOfGRN =
-                requisitionList.Count;
-
-            return dashboard;
-        }
-
-        #endregion
-
-        #region PENDING REQUISITION DETAILS
-
-        public ActionResult GRNDetailsGet()
-        {
-            GenaralStoreDashboard dashboard =
-                new GenaralStoreDashboard();
-
-            List<GeneralStorePendingGRNDashboardDetails>
-                detailsList =
-                new List<GeneralStorePendingGRNDashboardDetails>();
-
-            using (SqlConnection con =
-                new SqlConnection(SqlCon))
-            {
-                string query = @"
-
-                SELECT
-
-                    RD.ID,
-                    RD.ReqID,
-                    I.ItemName,
-                    U.UnitName,
-                    RD.Quantity,
-                    R.ReqNo,
-                    R.ReqDate,
-                    W.WarehouseName
-
-                FROM RequisitionDetail RD
-
-                INNER JOIN Requisition R
-                    ON RD.ReqID = R.ID
-
-                INNER JOIN Item_Setup I
-                    ON RD.ItemID = I.ID
-
-                INNER JOIN Item_Unit U
-                    ON RD.UnitID = U.ID
-
-                LEFT JOIN Warehouse_Setup W
-                    ON R.WarehouseID = W.ID
-
-                WHERE R.Status = 'Pending'
-
-                ORDER BY RD.ID DESC";
-
-                SqlCommand cmd =
-                    new SqlCommand(query, con);
-
-                con.Open();
-
-                SqlDataReader dr =
-                    cmd.ExecuteReader();
-
-                while (dr.Read())
-                {
-                    GeneralStorePendingGRNDashboardDetails obj =
-                        new GeneralStorePendingGRNDashboardDetails();
-
-                    obj.RQDId =
-                        Convert.ToInt32(dr["ID"]);
-
-                    obj.ReqId =
-                        Convert.ToInt32(dr["ReqID"]);
-
-                    obj.OrderNo =
-                        dr["ReqNo"].ToString();
-
-                    obj.Buyer =
-                        dr["WarehouseName"]
-                        .ToString();
-
-                    obj.ItemName =
-                        dr["ItemName"]
-                        .ToString();
-
-                    obj.UnitName =
-                        dr["UnitName"]
-                        .ToString();
-
-                    obj.Quantity =
-                        Convert.ToDouble(
-                            dr["Quantity"]
-                        );
-
-                    obj.CreationDate =
-                        Convert.ToDateTime(
-                            dr["ReqDate"]
-                        );
-
-                    detailsList.Add(obj);
-                }
-
-                con.Close();
-            }
-
-            dashboard.pendingGRNListDetails =
-                detailsList;
-
-            return View(
-                "PendingRequisition",
-                dashboard
-            );
-        }
-
-        #endregion
 
         public ActionResult Logout()
         {

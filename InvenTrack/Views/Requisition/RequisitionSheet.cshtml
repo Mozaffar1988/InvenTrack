@@ -96,8 +96,7 @@
 
                 <p>
                     <b>Created Date :</b>
-                    @Model.CreationDate
-                    .ToString("dd-MMM-yyyy")
+                    @Model.CreationDate.ToDisplayDateTime()
                 </p>
 
             </td>
@@ -115,8 +114,7 @@
 
                 <p>
                     <b>Req Date :</b>
-                    @Model.ReqDate
-                    .ToString("dd-MMM-yyyy")
+                    @Model.ReqDate.ToDisplayDate()
                 </p>
 
                 <p>

@@ -127,7 +127,7 @@
                 </div>
                 @if (Model.UpdatedAt.HasValue)
                 {
-                    <div class="cs-meta">Last updated @Model.UpdatedAt.Value.ToString("dd MMM yyyy, HH:mm")</div>
+                    <div class="cs-meta">Last updated @Model.UpdatedAt.ToDisplayDateTime()</div>
                 }
             </div>
         </div>

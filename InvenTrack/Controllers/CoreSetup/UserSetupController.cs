@@ -1,4 +1,5 @@
 ﻿using System;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data.SqlClient;
@@ -11,10 +12,6 @@ namespace InvenTrack.Controllers.CoreSetup
 {
     public class UserSetupController : BaseController
     {
-        string connectionString =
-            ConfigurationManager
-            .ConnectionStrings["InvenTrackConnection"]
-            .ConnectionString;
 
         #region CREATE
 
@@ -38,6 +35,11 @@ namespace InvenTrack.Controllers.CoreSetup
         {
             try
             {
+                UserInputException.Required(model.UserSetup.UserName, "User name");
+                UserInputException.Required(model.UserSetup.Password, "Password");
+                if (model.UserSetup.Password.Length < 6)
+                    throw new UserInputException("Password must be at least 6 characters.");
+
                 SaveUser(model.UserSetup);
 
                 TempData.Put("ResponseMessage",
@@ -54,7 +56,7 @@ namespace InvenTrack.Controllers.CoreSetup
                 TempData.Put("ResponseMessage",
                     new ResponseModel
                     {
-                        Message = ex.Message,
+                        Message = ErrorHelper.Friendly(ex, "save"),
                         Type = ResponseTypes.Error
                     });
 

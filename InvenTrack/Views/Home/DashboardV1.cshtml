@@ -8,7 +8,7 @@
     string cur = company.Currency;
     Func<decimal, string> n0 = v => v.ToString("#,##0");
     Func<decimal, string> n2 = v => v.ToString("#,##0.##");
-    Func<DateTime?, string> d = v => v.HasValue ? v.Value.ToString("dd MMM yyyy") : "-";
+    Func<DateTime?, string> d = v => v.HasValue ? v.ToDisplayDate() : "-";
 
     int hour = DateTime.Now.Hour;
     string greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -38,7 +38,7 @@
             <h1 class="db-title">@(greeting + firstName)</h1>
             <p class="db-sub">
                 <strong>@company.CompanyName</strong> &middot; overview for
-                <strong>@Model.FromDate.ToString("dd MMM yyyy")</strong> &ndash; <strong>@Model.ToDate.ToString("dd MMM yyyy")</strong>
+                <strong>@Model.FromDate.ToDisplayDate()</strong> &ndash; <strong>@Model.ToDate.ToDisplayDate()</strong>
             </p>
         </div>
         <form class="db-filter" method="get" action="@Url.Action("DashboardV1", "Home")">

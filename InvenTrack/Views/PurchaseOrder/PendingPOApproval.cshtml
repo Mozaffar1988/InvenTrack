@@ -5,13 +5,13 @@
     ViewBag.Title = "Pending PO Approval";
 }
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
 <h2>
     Pending PO Approval Dashboard
 </h2>
 
 <form id="approvalForm">
+    @Html.AntiForgeryToken()
 
     <table class="table table-bordered table-striped">
 
@@ -180,16 +180,26 @@
             return;
         }
 
+        if (!confirm(status + ' ' + selectedPOs.length + ' PO(s)?')) {
+            return;
+        }
+
         $.ajax({
 
             url:
-                '/PurchaseOrder/UpdatePOStatus',
+                '@Url.Action("UpdatePOStatus", "PurchaseOrder")',
 
             type:
                 'POST',
 
             contentType:
                 'application/json',
+
+            headers: {
+                // anti-forgery token for the JSON request
+                'RequestVerificationToken':
+                    $('#approvalForm input[name="__RequestVerificationToken"]').val()
+            },
 
             data:
                 JSON.stringify({
@@ -201,18 +211,22 @@
                 }),
 
             success:
-                function () {
+                function (res) {
                     alert(
-                        'Status Updated Successfully'
+                        res && res.message
+                            ? res.message
+                            : 'Status updated.'
                     );
 
                     location.reload();
                 },
 
             error:
-                function () {
+                function (xhr) {
                     alert(
-                        'Error Occurred'
+                        xhr.status === 500
+                            ? 'The request was refused (your session may have expired). Please reload the page and try again.'
+                            : 'Could not reach the server. Please try again.'
                     );
                 }
 

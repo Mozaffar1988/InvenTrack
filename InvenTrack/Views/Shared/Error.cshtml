@@ -1,8 +1,15 @@
 ﻿@model HandleErrorInfo
 @{
-    ViewBag.Title = "Error";
+    ViewBag.Title = "Something went wrong";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
-
+<div class="box box-danger" style="max-width:640px">
+    <div class="box-body" style="padding:24px">
+        <h3 style="margin-top:0"><i class="fa fa-exclamation-triangle text-danger"></i> Something went wrong</h3>
+        <p>The request could not be completed. The details were logged for the administrator.</p>
+        <p class="text-muted">You can go back and try again. If the problem continues, note the time
+            (@DateTime.Now.ToString("dd-MMM-yyyy HH:mm")) and tell the administrator.</p>
+        <a class="btn btn-default" href="javascript:history.back()"><i class="fa fa-arrow-left"></i> Go back</a>
+        <a class="btn btn-primary" href="@Url.Action("DashboardV1", "Home")"><i class="fa fa-home"></i> Dashboard</a>
+    </div>
+</div>

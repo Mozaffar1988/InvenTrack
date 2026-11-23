@@ -1,4 +1,5 @@
 ﻿using System;
+using InvenTrack.Services;
 using System.Configuration;
 using System.Data.SqlClient;
 using System.Web.Mvc;
@@ -10,10 +11,6 @@ namespace InvenTrack.Controllers
 {
     public class BuyerSetupController : BaseController
     {
-        string connectionString =
-            ConfigurationManager
-            .ConnectionStrings["InvenTrackConnection"]
-            .ConnectionString;
 
         #region CREATE
 
@@ -37,6 +34,8 @@ namespace InvenTrack.Controllers
         {
             try
             {
+                UserInputException.Required(model.BuyerSetup.Description, "Buyer name");
+
                 SaveBuyer(model.BuyerSetup);
 
                 TempData.Put("ResponseMessage",
@@ -56,7 +55,7 @@ namespace InvenTrack.Controllers
                 TempData.Put("ResponseMessage",
                     new ResponseModel
                     {
-                        Message = ex.Message,
+                        Message = ErrorHelper.Friendly(ex, "save"),
 
                         Type = ResponseTypes.Error
                     });

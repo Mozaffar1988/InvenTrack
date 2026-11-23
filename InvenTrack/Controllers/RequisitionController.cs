@@ -1,4 +1,5 @@
 ﻿using System;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data.SqlClient;
@@ -12,10 +13,6 @@ namespace InvenTrack.Controllers
 {
     public class RequisitionController : BaseController
     {
-        string connectionString =
-            ConfigurationManager
-            .ConnectionStrings["InvenTrackConnection"]
-            .ConnectionString;
 
         #region CREATE
 
@@ -265,15 +262,44 @@ namespace InvenTrack.Controllers
                     }
                 }
 
-                long requisitionId =
-                    SaveRequisition(
-                        model.RequisitionCreation
-                    );
+                if (DateFormat.IsUnset(model.RequisitionCreation.ReqDate))
+                {
+                    model.RequisitionCreation.ReqDate = DateTime.Today;
+                }
 
-                SaveRequisitionDetails(
-                    requisitionId,
-                    model.RequisitionCreationDetailsList
-                );
+                // number is assigned when saving (a form opened earlier or re-submitted
+                // with the Back button must not reuse an old number)
+                model.RequisitionCreation.ReqNo =
+                    GenerateReqNo();
+
+                // header and lines are saved together: either all or nothing
+                long requisitionId;
+
+                using (SqlConnection con =
+                    new SqlConnection(connectionString))
+                {
+                    con.Open();
+
+                    using (SqlTransaction tran =
+                        con.BeginTransaction())
+                    {
+                        requisitionId =
+                            SaveRequisition(
+                                con,
+                                tran,
+                                model.RequisitionCreation
+                            );
+
+                        SaveRequisitionDetails(
+                            con,
+                            tran,
+                            requisitionId,
+                            model.RequisitionCreationDetailsList
+                        );
+
+                        tran.Commit();
+                    }
+                }
 
                 return RedirectToAction(
                 "RequisitionSheet",
@@ -290,7 +316,7 @@ namespace InvenTrack.Controllers
                     new ResponseModel
                     {
                         Message =
-                            ex.Message,
+                            ErrorHelper.Friendly(ex, "save the requisition"),
 
                         Type =
                             ResponseTypes.Error
@@ -316,10 +342,10 @@ namespace InvenTrack.Controllers
         #region SAVE MASTER
 
         private long SaveRequisition(
+            SqlConnection con,
+            SqlTransaction tran,
             Requisition requisition)
         {
-            using (SqlConnection con =
-                new SqlConnection(connectionString))
             {
                 string query = @"
 
@@ -348,7 +374,7 @@ namespace InvenTrack.Controllers
                 )";
 
                 SqlCommand cmd =
-                    new SqlCommand(query, con);
+                    new SqlCommand(query, con, tran);
 
                 cmd.Parameters.AddWithValue(
                     "@ReqNo",
@@ -373,7 +399,7 @@ namespace InvenTrack.Controllers
 
                 cmd.Parameters.AddWithValue(
                     "@Status",
-                    requisition.Status
+                    requisition.Status ?? "Pending"
                 );
 
                 cmd.Parameters.AddWithValue(
@@ -381,12 +407,8 @@ namespace InvenTrack.Controllers
                     UserID
                 );
 
-                con.Open();
-
                 object result =
                     cmd.ExecuteScalar();
-
-                con.Close();
 
                 return Convert.ToInt64(result);
             }
@@ -397,12 +419,11 @@ namespace InvenTrack.Controllers
         #region SAVE DETAIL
 
         private void SaveRequisitionDetails(
+            SqlConnection con,
+            SqlTransaction tran,
             long requisitionId,
-
             List<RequisitionDetail> details)
         {
-            using (SqlConnection con =
-                new SqlConnection(connectionString))
             {
                 string query = @"
 
@@ -425,9 +446,7 @@ namespace InvenTrack.Controllers
                 )";
 
                 SqlCommand cmd =
-                    new SqlCommand(query, con);
-
-                con.Open();
+                    new SqlCommand(query, con, tran);
 
                 foreach (var detail in details)
                 {
@@ -461,8 +480,6 @@ namespace InvenTrack.Controllers
 
                     cmd.ExecuteNonQuery();
                 }
-
-                con.Close();
             }
         }
 
@@ -636,6 +653,11 @@ namespace InvenTrack.Controllers
                 con.Close();
             }
 
+            if (string.IsNullOrWhiteSpace(xml))
+            {
+                return HttpNotFound("Requisition not found.");
+            }
+
             XmlDocument doc =
                 new XmlDocument();
 
@@ -647,33 +669,33 @@ namespace InvenTrack.Controllers
 
             model.ReqID =
                 Convert.ToInt64(
-                    master.Attributes["ReqID"].Value);
+                    master.Attr("ReqID"));
 
             model.ReqNo =
-                master.Attributes["ReqNo"].Value;
+                master.Attr("ReqNo");
 
             model.CompanyName =
-                master.Attributes["CompanyName"].Value;
+                master.Attr("CompanyName");
 
             model.CompanyAddress =
-                master.Attributes["CompanyAddress"].Value;
+                master.Attr("CompanyAddress");
 
             model.WarehouseName =
-                master.Attributes["WarehouseName"].Value;
+                master.Attr("WarehouseName");
 
             model.Remarks =
-                master.Attributes["Remarks"].Value;
+                master.Attr("Remarks");
 
             model.CreatedBy =
-                master.Attributes["CreatedBy"].Value;
+                master.Attr("CreatedBy");
 
             model.ReqDate =
                 Convert.ToDateTime(
-                    master.Attributes["ReqDate"].Value);
+                    master.Attr("ReqDate"));
 
             model.CreationDate =
                 Convert.ToDateTime(
-                    master.Attributes["CreationDate"].Value);
+                    master.Attr("CreationDate"));
 
             foreach (
                 XmlNode detail
@@ -684,27 +706,22 @@ namespace InvenTrack.Controllers
                     {
                         ReqDetailID =
                             Convert.ToInt64(
-                                detail.Attributes["ReqDetailID"]
-                                .Value),
+                                detail.Attr("ReqDetailID")),
 
                         ItemName =
-                            detail.Attributes["ItemName"]
-                            .Value,
+                            detail.Attr("ItemName"),
 
                         Unit =
-                            detail.Attributes["Unit"]
-                            .Value,
+                            detail.Attr("Unit"),
 
                         Quantity =
                             Convert.ToDecimal(
-                                detail.Attributes["Quantity"]
-                                .Value),
+                                detail.Attr("Quantity")),
 
                         Remarks =
                             detail.Attributes["Remarks"] == null
                             ? ""
-                            : detail.Attributes["Remarks"]
-                                .Value
+                            : detail.Attr("Remarks")
                     });
             }
 

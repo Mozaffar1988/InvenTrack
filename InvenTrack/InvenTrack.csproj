@@ -531,6 +531,10 @@
     <Compile Include="Models\PurchaseOrder\PurchaseOrderModel.cs" />
     <Compile Include="Models\RequisitionCreationModel.cs" />
     <Compile Include="Models\Settings\CompanySettings.cs" />
+    <Compile Include="Services\ErrorHelper.cs" />
+    <Compile Include="Services\ValidateJsonAntiForgeryTokenAttribute.cs" />
+    <Compile Include="Extensions\XmlExtensions.cs" />
+    <Compile Include="Extensions\DateFormat.cs" />
     <Compile Include="Services\CompanySettingsService.cs" />
     <Compile Include="Models\Inventory\InventoryModels.cs" />
     <Compile Include="Models\Requisition\RequisitionReportModel.cs" />

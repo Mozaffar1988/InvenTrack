@@ -217,316 +217,225 @@ END
 GO
 
 /* ==== SP_PO_Save ==== */
-CREATE OR ALTER PROCEDURE SP_PO_Save  
-  
-@PONo             VARCHAR(50),  
-@PODate           DATETIME,  
-@SupplierID       BIGINT,  
-@CurrencyID       BIGINT,  
-@PaymentTermID    INT,  
-@PaymentModeID    INT,  
-@POTypeID         INT,  
-@Remarks          VARCHAR(500),  
-@CreatedBy        INT,  
-@XmlData          XML  
-  
-AS  
-  
-BEGIN  
-  
-    SET NOCOUNT ON;  
-  
-    DECLARE @POID BIGINT;  
-  
-    --------------------------------  
-    -- SAVE PO MASTER  
-    --------------------------------  
-  
-    INSERT INTO POMaster  
-    (  
-        PONo,  
-        PODate,  
-        SupplierID,  
-        CurrencyID,  
-        PaymentTermID,  
-        PaymentModeID,  
-        POTypeID,  
-        Remarks,  
-        Status,  
-        POCreatedBy,  
-        CreationDate  
-    )  
-  
-    VALUES  
-    (  
-        @PONo,  
-        @PODate,  
-        @SupplierID,  
-        @CurrencyID,  
-        @PaymentTermID,  
-        @PaymentModeID,  
-        @POTypeID,  
-        @Remarks,  
-        'Pending',  
-        @CreatedBy,  
-        GETDATE()  
-    )  
-  
-    SET @POID = SCOPE_IDENTITY();  
-  
-    --------------------------------  
-    -- XML TO TEMP TABLE  
-    --------------------------------  
-  
-    DECLARE @Temp TABLE  
-    (  
-        ReqID           BIGINT,  
-        ReqDetailID     BIGINT,  
-        ItemID          INT,  
-        UnitID          INT,  
-        POQty           DECIMAL(18,4),  
-        Rate            DECIMAL(18,4),  
-        Amount          DECIMAL(18,4)  
-    )  
-  
-    INSERT INTO @Temp  
-    (  
-        ReqID,  
-        ReqDetailID,  
-        ItemID,  
-        UnitID,  
-        POQty,  
-        Rate,  
-        Amount  
-    )  
-  
-    SELECT  
-  
-        X.value('(ReqID)[1]',  
-        'BIGINT'),  
-  
-        X.value('(ReqDetailID)[1]',  
-        'BIGINT'),  
-  
-        X.value('(ItemID)[1]',  
-        'INT'),  
-  
-        X.value('(UnitID)[1]',  
-        'INT'),  
-  
-        X.value('(POQty)[1]',  
-        'DECIMAL(18,4)'),  
-  
-        X.value('(Rate)[1]',  
-        'DECIMAL(18,4)'),  
-  
-        X.value('(Amount)[1]',  
-        'DECIMAL(18,4)')  
-  
-    FROM @XmlData.nodes('/NewDataSet/Row')  
-    AS T(X)  
-  
-    --------------------------------  
-    -- SAVE DETAIL  
-    --------------------------------  
-  
-    INSERT INTO PODetail  
-    (  
-        POID,  
-        ItemID,  
-        UnitID,  
-        POQty,  
-        Rate,  
-        Amount  
-    )  
-  
-    SELECT  
-  
-        @POID,  
-        ItemID,  
-        UnitID,  
-        POQty,  
-        Rate,  
-        Amount  
-  
-    FROM @Temp  
-  
-    --------------------------------  
-    -- SAVE REQUISITION LINK  
-    --------------------------------  
-  
-    INSERT INTO PODetailRequisition  
-    (  
-        PODetailID,  
-        ReqDetailID,  
-        ReqQuantity,  
-        ReqID,  
-        Utilization  
-    )  
-  
-    SELECT  
-  
-        PD.PODetailID,  
-        T.ReqDetailID,  
-        T.POQty,  
-        T.ReqID,  
-        T.POQty  
-  
-    FROM @Temp T  
-  
-    INNER JOIN PODetail PD  
-        ON PD.POID = @POID  
-       AND PD.ItemID = T.ItemID  
-  
-  SELECT @POID AS NewPOID
+-- Saves a purchase order from selected requisition lines.
+-- Each PO line is linked to exactly the requisition line it came from (the same
+-- item may appear from several requisitions). Validates supplier, quantities and
+-- the open requisition balance; all-or-nothing.
+CREATE OR ALTER PROCEDURE dbo.SP_PO_Save
+    @PONo           VARCHAR(50),
+    @PODate         DATETIME,
+    @SupplierID     BIGINT,
+    @CurrencyID     BIGINT,
+    @PaymentTermID  INT,
+    @PaymentModeID  INT,
+    @POTypeID       INT,
+    @Remarks        VARCHAR(500),
+    @CreatedBy      INT,
+    @XmlData        XML
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Temp TABLE
+    (
+        RowNo        INT IDENTITY(1,1),
+        ReqID        BIGINT,
+        ReqDetailID  BIGINT,
+        ItemID       INT,
+        UnitID       INT,
+        POQty        DECIMAL(18,4),
+        Rate         DECIMAL(18,4)
+    );
+
+    INSERT INTO @Temp (ReqID, ReqDetailID, ItemID, UnitID, POQty, Rate)
+    SELECT
+        X.value('(ReqID)[1]',       'BIGINT'),
+        X.value('(ReqDetailID)[1]', 'BIGINT'),
+        X.value('(ItemID)[1]',      'INT'),
+        X.value('(UnitID)[1]',      'INT'),
+        X.value('(POQty)[1]',       'DECIMAL(18,4)'),
+        X.value('(Rate)[1]',        'DECIMAL(18,4)')
+    FROM @XmlData.nodes('/NewDataSet/Row') AS T(X);
+
+    /* ---------- validation (THROW 50001 = message for the user) ---------- */
+    IF ISNULL(@SupplierID, 0) <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.Supplier_Setup WHERE SupplierID = @SupplierID)
+        THROW 50001, 'Please select a supplier.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM @Temp)
+        THROW 50001, 'Please select at least one item.', 1;
+
+    IF EXISTS (SELECT 1 FROM @Temp WHERE ISNULL(POQty, 0) <= 0)
+        THROW 50001, 'PO quantity must be greater than zero.', 1;
+
+    IF EXISTS (SELECT 1 FROM @Temp WHERE ISNULL(Rate, 0) < 0)
+        THROW 50001, 'Rate cannot be negative.', 1;
+
+    IF EXISTS (SELECT 1 FROM @Temp t WHERE NOT EXISTS (SELECT 1 FROM dbo.Item_Setup i WHERE i.ID = t.ItemID))
+        THROW 50001, 'One of the items is not valid.', 1;
+
+    BEGIN TRAN;
+
+    -- open balance per requisition line (locked so two POs cannot both take it)
+    IF EXISTS
+    (
+        SELECT 1
+        FROM (SELECT ReqDetailID, SUM(POQty) AS Q FROM @Temp WHERE ISNULL(ReqDetailID, 0) > 0 GROUP BY ReqDetailID) t
+        JOIN dbo.RequisitionDetail RD WITH (UPDLOCK, HOLDLOCK) ON RD.ID = t.ReqDetailID
+        OUTER APPLY
+        (
+            SELECT SUM(POR.Utilization) AS Ordered
+            FROM dbo.PODetailRequisition POR
+            JOIN dbo.PODetail PD ON PD.PODetailID = POR.PODetailID
+            JOIN dbo.POMaster PM ON PM.POID = PD.POID
+            WHERE POR.ReqDetailID = RD.ID
+              AND ISNULL(PM.Status, '') <> 'Rejected'
+        ) O
+        WHERE t.Q > RD.Quantity - ISNULL(O.Ordered, 0)
+    )
+        THROW 50001, 'PO quantity exceeds the open requisition balance. Please reload and try again.', 1;
+
+    DECLARE @POID BIGINT;
+
+    INSERT INTO dbo.POMaster
+        (PONo, PODate, SupplierID, CurrencyID, PaymentTermID, PaymentModeID, POTypeID,
+         Remarks, TotalAmount, Status, POCreatedBy, CreationDate)
+    VALUES
+        (@PONo, @PODate, @SupplierID, @CurrencyID, @PaymentTermID, @PaymentModeID, @POTypeID,
+         @Remarks, (SELECT SUM(POQty * ISNULL(Rate, 0)) FROM @Temp), 'Pending', @CreatedBy, GETDATE());
+
+    SET @POID = SCOPE_IDENTITY();
+
+    -- MERGE (instead of INSERT ... SELECT) so OUTPUT can return the source row:
+    -- this keeps a one-to-one link between PO line and requisition line.
+    DECLARE @Map TABLE (PODetailID BIGINT, ReqID BIGINT, ReqDetailID BIGINT, POQty DECIMAL(18,4));
+
+    MERGE INTO dbo.PODetail AS tgt
+    USING @Temp AS src ON 1 = 0
+    WHEN NOT MATCHED THEN
+        INSERT (POID, ItemID, UnitID, POQty, Rate, Amount)
+        VALUES (@POID, src.ItemID, src.UnitID, src.POQty, ISNULL(src.Rate, 0), src.POQty * ISNULL(src.Rate, 0))
+    OUTPUT inserted.PODetailID, src.ReqID, src.ReqDetailID, src.POQty INTO @Map;
+
+    INSERT INTO dbo.PODetailRequisition (PODetailID, ReqDetailID, ReqQuantity, ReqID, Utilization, POID)
+    SELECT PODetailID, ReqDetailID, POQty, ReqID, POQty, @POID
+    FROM @Map
+    WHERE ISNULL(ReqDetailID, 0) > 0;
+
+    COMMIT;
+
+    SELECT @POID AS NewPOID;
 END
 GO
 
+
 /* ==== SP_PO_Sheet_Get ==== */
-CREATE OR ALTER PROCEDURE SP_PO_Sheet_Get
+-- Purchase order print sheet. LEFT JOINs so a PO without currency / term / mode /
+-- type still prints; the approver is empty until the PO is approved.
+CREATE OR ALTER PROCEDURE dbo.SP_PO_Sheet_Get
 (
     @POID BIGINT
 )
 AS
-
---declare @POID BIGINT
---set @POID=7
 BEGIN
+    SET NOCOUNT ON;
 
-    -- Master
-     select 
-	 POM.POID as '@POID',
-	 POM.PONo as '@PONO',
-	 POM.CreationDate as '@PODate',
-	 COMS.CompanyName as '@Companyname',
-	 SS.SupplierName        AS '@SupplierName',
-
-        CS.ShortName           AS '@Currency',
-
-        PT.PTDescription       AS '@PaymentTerm',
-
-        PM.PMDescription       AS '@PaymentMode',
-
-        POT.Name              AS '@POType',
-
-        US.FullName           AS '@CreatedBy',
-
-        POM.Remarks           AS '@Remarks',
-		isnull(USA.FullName,'Rofiq') as '@ApprovalName',
-		COMS.Address AS '@CompanyAddress',
-SS.Address   AS '@SupplierAddress'
-	 ,(
-	 Select 
-	 POD.PODetailID     AS '@PODetailID',
-
-                ISS.ItemName       AS '@ItemName',
-
-                IU.UnitName        AS '@Unit',
-
-                POD.POQty          AS '@POQty',
-
-                POD.Rate           AS '@Rate',
-
-                POD.Amount         AS '@Amount'
-	 from PODetail POD
-	 inner join Item_Setup ISS on ISS.ID=POD.ItemID
-	 inner join Item_Unit IU on IU.Id=POD.UnitID 
-	 where POD.POID=@POID
-	FOR XML PATH('Detail'), TYPE
-
-	 )
-	 
-	 from POMaster POM 
-	 
-	 inner join Supplier_Setup SS on SS.SupplierID=POM.SupplierID
-	 inner join Company_Setup COMS on COMS.CompanyID=SS.CompanyID
-	 inner join tbl_Currency_Setup CS on CS.ID=POM.CurrencyID
-	 inner join CMBL_PaymentTerm PT on PT.PTID=POM.PaymentTermID
-	 inner join CMBL_PaymentMode PM on PM.PMID=POM.PaymentModeID
-	 inner join CMBL_POType POT on POT.PoTypeId=POM.POTypeID
-	 inner join User_Setup us on us.id=POM.POCreatedBy
-	 left join User_Setup USA on USA.ID=POm.ApprovedBy
-	 where POM.POID=@POID
-
-
-FOR XML PATH('Master'),ROOT('Root'),TYPE      
+    SELECT
+        POM.POID                       AS '@POID',
+        POM.PONo                       AS '@PONO',
+        POM.PODate                     AS '@PODate',
+        ISNULL(COMS.CompanyName, '')   AS '@Companyname',
+        ISNULL(SS.SupplierName, '')    AS '@SupplierName',
+        ISNULL(CS.ShortName, '')       AS '@Currency',
+        ISNULL(PT.PTDescription, '')   AS '@PaymentTerm',
+        ISNULL(PM.PMDescription, '')   AS '@PaymentMode',
+        ISNULL(POT.Name, '')           AS '@POType',
+        ISNULL(US.FullName, US.UserName) AS '@CreatedBy',
+        ISNULL(POM.Remarks, '')        AS '@Remarks',
+        ISNULL(USA.FullName, '')       AS '@ApprovalName',
+        ISNULL(POM.Status, '')         AS '@Status',
+        ISNULL(COMS.Address, '')       AS '@CompanyAddress',
+        ISNULL(SS.Address, '')         AS '@SupplierAddress',
+        (
+            SELECT
+                POD.PODetailID         AS '@PODetailID',
+                ISS.ItemName           AS '@ItemName',
+                IU.UnitName            AS '@Unit',
+                POD.POQty              AS '@POQty',
+                POD.Rate               AS '@Rate',
+                POD.Amount             AS '@Amount'
+            FROM dbo.PODetail POD
+            INNER JOIN dbo.Item_Setup ISS ON ISS.ID = POD.ItemID
+            LEFT JOIN dbo.Item_Unit IU    ON IU.Id = POD.UnitID
+            WHERE POD.POID = @POID
+            ORDER BY POD.PODetailID
+            FOR XML PATH('Detail'), TYPE
+        )
+    FROM dbo.POMaster POM
+    INNER JOIN dbo.Supplier_Setup SS     ON SS.SupplierID = POM.SupplierID
+    OUTER APPLY (SELECT TOP 1 C.CompanyName, C.Address
+                 FROM dbo.Company_Setup C
+                 WHERE C.CompanyID = COALESCE(SS.CompanyID, POM.CompanyID, C.CompanyID)
+                 ORDER BY C.CompanyID) COMS
+    LEFT JOIN dbo.tbl_Currency_Setup CS  ON CS.ID = POM.CurrencyID
+    LEFT JOIN dbo.CMBL_PaymentTerm PT    ON PT.PTID = POM.PaymentTermID
+    LEFT JOIN dbo.CMBL_PaymentMode PM    ON PM.PMID = POM.PaymentModeID
+    LEFT JOIN dbo.CMBL_POType POT        ON POT.PoTypeId = POM.POTypeID
+    LEFT JOIN dbo.User_Setup US          ON US.ID = POM.POCreatedBy
+    LEFT JOIN dbo.User_Setup USA         ON USA.ID = POM.ApprovedBy
+    WHERE POM.POID = @POID
+    FOR XML PATH('Master'), ROOT('Root'), TYPE;
 END
 GO
 
+
 /* ==== SP_Requisition_Sheet_Get ==== */
-CREATE OR ALTER PROCEDURE SP_Requisition_Sheet_Get
+-- Requisition print sheet. One header row per requisition (company of the
+-- requisition's warehouse, falling back to the first company).
+CREATE OR ALTER PROCEDURE dbo.SP_Requisition_Sheet_Get
 (
     @ReqID BIGINT
 )
 AS
-
---declare @ReqID BIGINT
---set @ReqID=10
 BEGIN
-
     SET NOCOUNT ON;
 
     SELECT
-
-        R.ID                    AS '@ReqID',
-        R.ReqNo                 AS '@ReqNo',
-        R.ReqDate               AS '@ReqDate',
-
-        CS.CompanyName          AS '@CompanyName',
-        CS.Address              AS '@CompanyAddress',
-
-        WS.WarehouseName        AS '@WarehouseName',
-
-        R.Remarks               AS '@Remarks',
-
-        US.FullName             AS '@CreatedBy',
-
-        R.CreationDate          AS '@CreationDate',
-
+        R.ID                           AS '@ReqID',
+        R.ReqNo                        AS '@ReqNo',
+        R.ReqDate                      AS '@ReqDate',
+        ISNULL(CS.CompanyName, '')     AS '@CompanyName',
+        ISNULL(CS.Address, '')         AS '@CompanyAddress',
+        ISNULL(WS.WarehouseName, '')   AS '@WarehouseName',
+        ISNULL(R.Remarks, '')          AS '@Remarks',
+        ISNULL(US.FullName, ISNULL(US.UserName, '')) AS '@CreatedBy',
+        R.CreationDate                 AS '@CreationDate',
         (
             SELECT
-
-                RD.ID           AS '@ReqDetailID',
-
-                ISM.ItemName    AS '@ItemName',
-
-                IU.UnitName     AS '@Unit',
-
-                RD.Quantity     AS '@Quantity',
-
-                RD.Remarks      AS '@Remarks'
-
-            FROM RequisitionDetail RD
-
-                INNER JOIN Item_Setup ISM
-                    ON ISM.ID = RD.ItemID
-
-                INNER JOIN Item_Unit IU
-                    ON IU.ID = RD.UnitID
-
+                RD.ID                  AS '@ReqDetailID',
+                ISM.ItemName           AS '@ItemName',
+                IU.UnitName            AS '@Unit',
+                RD.Quantity            AS '@Quantity',
+                ISNULL(RD.Remarks, '') AS '@Remarks'
+            FROM dbo.RequisitionDetail RD
+            INNER JOIN dbo.Item_Setup ISM ON ISM.ID = RD.ItemID
+            LEFT JOIN dbo.Item_Unit IU    ON IU.Id = RD.UnitID
             WHERE RD.ReqID = R.ID
-
+            ORDER BY RD.ID
             FOR XML PATH('Detail'), TYPE
         )
-
-    FROM Requisition R
-
-        INNER JOIN Warehouse_Setup WS
-            ON WS.ID = R.WarehouseID
-
-        INNER JOIN User_Setup US
-            ON US.ID = R.CreatedBy
-
-        CROSS JOIN Company_Setup CS
-
+    FROM dbo.Requisition R
+    LEFT JOIN dbo.Warehouse_Setup WS ON WS.ID = R.WarehouseID
+    LEFT JOIN dbo.User_Setup US      ON US.ID = R.CreatedBy
+    OUTER APPLY (SELECT TOP 1 C.CompanyName, C.Address
+                 FROM dbo.Company_Setup C
+                 WHERE C.CompanyID = COALESCE(WS.CompanyID, R.CompanyID, C.CompanyID)
+                 ORDER BY C.CompanyID) CS
     WHERE R.ID = @ReqID
-
-    FOR XML PATH('Master'),
-            ROOT('Root'),
-            TYPE;
-
+    FOR XML PATH('Master'), ROOT('Root'), TYPE;
 END
 GO
+
 
 /* ==== USP_Dashboard_GetData ==== */
 CREATE OR ALTER PROCEDURE dbo.USP_Dashboard_GetData
@@ -1148,290 +1057,149 @@ END
 GO
 
 /* ==== USP_GRN_Save ==== */
-CREATE OR ALTER PROCEDURE USP_GRN_Save  
-(  
-    @XML XML  
-)  
-AS  
-BEGIN  
-  
-    SET NOCOUNT ON;  
-  
-    BEGIN TRY  
-  
-        BEGIN TRAN  
-  
-        DECLARE @GRNID BIGINT  
-		--IF EXISTS
-		--(
-		--	SELECT 1
-		--	FROM @XML.nodes('/Root/Master/Detail') A(D)
-		--	WHERE
-		--	D.value('@ReceiveQty','numeric(18,4)') <= 0
-		--)
-		--BEGIN
-		--	RAISERROR(
-		--	'Receive Qty must be greater than zero',
-		--	16,
-		--	1)
-
-		--	RETURN
-		--END
-
-		/* ==========================
-   XML Detail To Table
-========================== */
-
-DECLARE @GRN TABLE
+-- Goods Receive Note against an APPROVED purchase order.
+-- Item, unit, PO quantity and rate are taken from the PO line on the server
+-- (never from the browser), so GRN value and stock valuation are correct.
+-- Balance check runs inside the transaction with locks (no double receipt).
+CREATE OR ALTER PROCEDURE dbo.USP_GRN_Save
 (
-    PODetailID BIGINT,
-    ReceiveQty NUMERIC(18,4),
-    BatchNo VARCHAR(50),
-    LotNo VARCHAR(50)
+    @XML XML
 )
-
-INSERT INTO @GRN
-(
-    PODetailID,
-    ReceiveQty,
-    BatchNo,
-    LotNo
-)
-SELECT
-    D.value('@PODetailID','BIGINT'),
-    D.value('@ReceiveQty','NUMERIC(18,4)'),
-    D.value('@BatchNo','VARCHAR(50)'),
-    D.value('@LotNo','VARCHAR(50)')
-FROM
-@XML.nodes('/Root/Master/Detail') A(D)
-
-
-/* ==========================
-   Basic Validation
-========================== */
-
-IF EXISTS
-(
-    SELECT 1
-    FROM @GRN
-    WHERE ReceiveQty <= 0
-)
+AS
 BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    RAISERROR(
-    'Receive Qty must be greater than zero',
-    16,
-    1)
+    DECLARE @POID bigint       = @XML.value('(/Root/Master/@POID)[1]', 'bigint');
+    DECLARE @GRNDate datetime  = ISNULL(@XML.value('(/Root/Master/@GRNDate)[1]', 'datetime'), CAST(GETDATE() AS date));
+    DECLARE @WarehouseID int   = NULLIF(@XML.value('(/Root/Master/@WarehouseID)[1]', 'int'), 0);
+    DECLARE @CreatedBy int     = @XML.value('(/Root/Master/@CreatedBy)[1]', 'int');
+    DECLARE @CompanyID bigint  = NULLIF(@XML.value('(/Root/Master/@CompanyID)[1]', 'bigint'), 0);
+    DECLARE @BusinessID int    = NULLIF(@XML.value('(/Root/Master/@BusinessID)[1]', 'int'), 0);
 
-    RETURN
+    DECLARE @GRN TABLE
+    (
+        PODetailID BIGINT,
+        ReceiveQty NUMERIC(18,4),
+        BatchNo    VARCHAR(50),
+        LotNo      VARCHAR(50)
+    );
 
-END
-
-
-IF EXISTS
-(
-    SELECT 1
-    FROM @GRN
-    WHERE ISNULL(BatchNo,'')=''
-)
-BEGIN
-
-    RAISERROR(
-    'Batch No Required',
-    16,
-    1)
-
-    RETURN
-
-END
-
-
-IF EXISTS
-(
-    SELECT 1
-    FROM @GRN
-    WHERE ISNULL(LotNo,'')=''
-)
-BEGIN
-
-    RAISERROR(
-    'Lot No Required',
-    16,
-    1)
-
-    RETURN
-
-END
-
-IF EXISTS
-(
+    INSERT INTO @GRN (PODetailID, ReceiveQty, BatchNo, LotNo)
     SELECT
-        1
-    FROM
-    @GRN G
+        D.value('@PODetailID', 'BIGINT'),
+        D.value('@ReceiveQty', 'NUMERIC(18,4)'),
+        NULLIF(LTRIM(RTRIM(D.value('@BatchNo', 'VARCHAR(50)'))), ''),
+        NULLIF(LTRIM(RTRIM(D.value('@LotNo',   'VARCHAR(50)'))), '')
+    FROM @XML.nodes('/Root/Master/Detail') A(D);
 
-    INNER JOIN PODetail PD
-        ON PD.PODetailID =
-           G.PODetailID
+    /* ---------- validation ---------- */
+    DECLARE @POStatus varchar(50), @SupplierID bigint, @POWarehouse int;
+    SELECT @POStatus = Status, @SupplierID = SupplierID, @POWarehouse = WarehouseID
+    FROM dbo.POMaster WHERE POID = @POID;
 
-    OUTER APPLY
+    IF @SupplierID IS NULL
+        THROW 50001, 'Purchase order not found.', 1;
+
+    IF ISNULL(@POStatus, '') <> 'Approved'
+        THROW 50001, 'Goods can only be received against an approved purchase order.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM @GRN)
+        THROW 50001, 'Enter a receive quantity for at least one item.', 1;
+
+    IF EXISTS (SELECT 1 FROM @GRN WHERE ISNULL(ReceiveQty, 0) <= 0)
+        THROW 50001, 'Receive Qty must be greater than zero.', 1;
+
+    IF EXISTS (SELECT 1 FROM @GRN WHERE BatchNo IS NULL)
+        THROW 50001, 'Batch No Required', 1;
+
+    IF EXISTS (SELECT 1 FROM @GRN WHERE LotNo IS NULL)
+        THROW 50001, 'Lot No Required', 1;
+
+    IF EXISTS (SELECT PODetailID FROM @GRN GROUP BY PODetailID HAVING COUNT(*) > 1)
+        THROW 50001, 'The same PO line was entered more than once.', 1;
+
+    IF EXISTS (SELECT 1 FROM @GRN G LEFT JOIN dbo.PODetail PD ON PD.PODetailID = G.PODetailID AND PD.POID = @POID
+               WHERE PD.PODetailID IS NULL)
+        THROW 50001, 'An item line does not belong to this purchase order.', 1;
+
+    -- receiving warehouse: from the form, else the PO's warehouse
+    SET @WarehouseID = COALESCE(@WarehouseID, @POWarehouse);
+    IF @WarehouseID IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.Warehouse_Setup WHERE ID = @WarehouseID)
+        THROW 50001, 'Receiving warehouse is not set for this purchase order.', 1;
+
+    BEGIN TRAN;
+
+    IF EXISTS
     (
-        SELECT
-            ISNULL(
-                SUM(ReceiveQty),
-                0)
-            AS ReceivedQty
-        FROM GRNDetail GD
-        WHERE GD.PODetailID =
-              PD.PODetailID
-    ) R
-
-    WHERE
-    G.ReceiveQty >
-    (
-        PD.POQty
-        -
-        R.ReceivedQty
+        SELECT 1
+        FROM @GRN G
+        JOIN dbo.PODetail PD WITH (UPDLOCK, HOLDLOCK) ON PD.PODetailID = G.PODetailID
+        OUTER APPLY (SELECT ISNULL(SUM(GD.ReceiveQty), 0) AS ReceivedQty
+                     FROM dbo.GRNDetail GD WITH (UPDLOCK, HOLDLOCK)
+                     WHERE GD.PODetailID = PD.PODetailID) R
+        WHERE G.ReceiveQty > ISNULL(PD.POQty, 0) - R.ReceivedQty
     )
-)
-BEGIN
+        THROW 50001, 'Receive Qty exceeds current balance qty', 1;
 
-    RAISERROR(
-    'Receive Qty exceeds current balance qty',
-    16,
-    1)
+    DECLARE @GRNID BIGINT;
 
-    RETURN
+    INSERT INTO dbo.GRNMaster
+        (GRNNo, GRNDate, POID, SupplierID, VehicleNo, ChallanNo, InvoiceNo, Remarks,
+         WarehouseID, CreatedBy, CreationDate, CompanyID, BusinessID, Status)
+    SELECT
+        M.value('@GRNNo', 'varchar(50)'),
+        @GRNDate,
+        @POID,
+        @SupplierID,
+        M.value('@VehicleNo', 'varchar(50)'),
+        M.value('@ChallanNo', 'varchar(100)'),
+        M.value('@InvoiceNo', 'varchar(100)'),
+        M.value('@Remarks',   'varchar(500)'),
+        @WarehouseID,
+        @CreatedBy,
+        GETDATE(),
+        @CompanyID,
+        @BusinessID,
+        'Pending'
+    FROM @XML.nodes('/Root/Master') A(M);
 
-END
-  
-        INSERT INTO GRNMaster  
-  (  
-   GRNNo,  
-   GRNDate,  
-   POID,  
-   SupplierID,  
-   VehicleNo,  
-   ChallanNo,  
-   InvoiceNo,  
-   Remarks,  
-   WarehouseID,  
-   CreatedBy,  
-   CreationDate,  
-   CompanyID,  
-   BusinessID,  
-   Status  
-  )  
-  SELECT  
-   M.value('@GRNNo','varchar(50)'),  
-   M.value('@GRNDate','datetime'),  
-   M.value('@POID','bigint'),  
-   M.value('@SupplierID','bigint'),  
-  
-   M.value('@VehicleNo','varchar(50)'),  
-   M.value('@ChallanNo','varchar(100)'),  
-   M.value('@InvoiceNo','varchar(100)'),  
-   M.value('@Remarks','varchar(500)'),  
-  
-   M.value('@WarehouseID','int'),  
-  
-   M.value('@CreatedBy','int'),  
-   GETDATE(),  
-  
-   M.value('@CompanyID','bigint'),  
-   M.value('@BusinessID','int'),  
-  
-   'Pending'  
-  
-  FROM @XML.nodes('/Root/Master') A(M)  
-  
-        SET @GRNID = SCOPE_IDENTITY()  
-  
-        INSERT INTO GRNDetail  
-        (  
-            GRNID,  
-            PODetailID,  
-            ItemID,  
-            UnitID,  
-            POQty,  
-            PreviousReceivedQty,  
-            ReceiveQty,  
-            Rate,  
-            Amount,  
-            LotNo,  
-            BatchNo  
-        )  
-        SELECT  
-            @GRNID,  
-            D.value('@PODetailID','bigint'),  
-            D.value('@ItemID','int'),  
-            D.value('@UnitID','int'),  
-            D.value('@POQty','numeric(18,4)'),  
-            D.value('@PreviousReceivedQty','numeric(18,4)'),  
-            D.value('@ReceiveQty','numeric(18,4)'),  
-            D.value('@Rate','numeric(18,4)'),  
-            D.value('@Amount','numeric(18,4)'),  
-            D.value('@LotNo','varchar(50)'),  
-            D.value('@BatchNo','varchar(50)')  
-        FROM @XML.nodes('/Root/Master/Detail') A(D)  
-  
-        INSERT INTO StockTransaction  
-        (  
-            DocumentTypeID,  
-            DocumentNo,  
-            TransactionDate,  
-            DocumentDate,  
-            ItemID,  
-            SupplierID,  
-            UnitID,  
-            WarehouseID,  
-            Rate,  
-            TransactionQty,  
-            LotNo,  
-            BatchNo,  
-            Status,  
-            CompanyID,  
-            BusinessID,  
-            CreatedBy,  
-            CreationDate  
-        )  
-        SELECT  
-            22,  
-            @GRNID,  
-            GETDATE(),  
-            GETDATE(),  
-            D.value('@ItemID','int'),  
-            M.value('@SupplierID','bigint'),  
-            D.value('@UnitID','int'),  
-            M.value('@WarehouseID','int'),  
-            D.value('@Rate','numeric(18,4)'),  
-            D.value('@ReceiveQty','numeric(18,4)'),  
-            D.value('@LotNo','varchar(50)'),  
-            D.value('@BatchNo','varchar(50)'),  
-            1,  
-            M.value('@CompanyID','bigint'),  
-            M.value('@BusinessID','int'),  
-            M.value('@CreatedBy','int'),  
-            GETDATE()  
-        FROM @XML.nodes('/Root/Master') B(M)  
-        CROSS APPLY  
-        M.nodes('Detail') C(D)  
+    SET @GRNID = SCOPE_IDENTITY();
 
-  SELECT @GRNID AS GRNID
-        COMMIT TRAN  
-  
-    END TRY  
-  
-    BEGIN CATCH  
-  
-        ROLLBACK TRAN  
-  
-        THROW  
-  
-    END CATCH  
-  
+    INSERT INTO dbo.GRNDetail
+        (GRNID, PODetailID, ItemID, UnitID, POQty, PreviousReceivedQty, ReceiveQty, Rate, Amount, LotNo, BatchNo)
+    SELECT
+        @GRNID,
+        PD.PODetailID,
+        PD.ItemID,
+        PD.UnitID,
+        PD.POQty,
+        ISNULL(R.ReceivedQty, 0),
+        G.ReceiveQty,
+        ISNULL(PD.Rate, 0),
+        G.ReceiveQty * ISNULL(PD.Rate, 0),
+        G.LotNo,
+        G.BatchNo
+    FROM @GRN G
+    JOIN dbo.PODetail PD ON PD.PODetailID = G.PODetailID
+    OUTER APPLY (SELECT SUM(GD.ReceiveQty) AS ReceivedQty FROM dbo.GRNDetail GD
+                 WHERE GD.PODetailID = PD.PODetailID) R;
+
+    INSERT INTO dbo.StockTransaction
+        (DocumentTypeID, DocumentNo, TransactionDate, DocumentDate, ItemID, SupplierID, UnitID, WarehouseID,
+         Rate, TransactionQty, LotNo, BatchNo, Status, CompanyID, BusinessID, CreatedBy, CreationDate)
+    SELECT
+        22, @GRNID, GETDATE(), @GRNDate, GD.ItemID, @SupplierID, GD.UnitID, @WarehouseID,
+        GD.Rate, GD.ReceiveQty, GD.LotNo, GD.BatchNo, 1, @CompanyID, @BusinessID, @CreatedBy, GETDATE()
+    FROM dbo.GRNDetail GD
+    WHERE GD.GRNID = @GRNID;
+
+    COMMIT;
+
+    SELECT @GRNID AS GRNID;
 END
 GO
+
 
 /* ==== USP_INV_Adjustment_Save ==== */
 /* ---------- 17. Stock Adjustment (Qty is signed) ---------- */
@@ -2056,47 +1824,34 @@ END
 GO
 
 /* ==== USP_PO_PendingApproval ==== */
-CREATE OR ALTER PROCEDURE [dbo].[USP_PO_PendingApproval]  
-(  
-    @CompanyID INT  
-)  
+-- POs waiting for approval. @CompanyID = 0 means all companies.
+CREATE OR ALTER PROCEDURE dbo.USP_PO_PendingApproval
+(
+    @CompanyID INT = 0
+)
 AS
+BEGIN
+    SET NOCOUNT ON;
 
---declare  @CompanyID INT  
---set @CompanyID=1  
-BEGIN  
-  
-    SELECT  
-  
-        POM.POID          AS '@POID',  
-        POM.PONo          AS '@PONo',  
-        POM.PODate        AS '@PODate',  
-        SS.SupplierName   AS '@SupplierName',  
-        --isnull(POM.TotalAmount,0)   AS '@TotalAmount', 
-		(Select SUM(pd.POQty * pd.Rate) from PODetail PD where pd.POID=pom.POID)   AS '@TotalAmount',  
-        US.FullName       AS '@CreatedBy',  
-        POM.CreationDate  AS '@CreationDate'  
-  
-    FROM POMaster POM  
-  
-    INNER JOIN Supplier_Setup SS  
-        ON SS.SupplierID = POM.SupplierID  
-  
-    INNER JOIN User_Setup US  
-        ON US.ID = POM.POCreatedBy  
-  
-    WHERE  
-        POM.Status = 'Pending'  
-        AND SS.CompanyID = @CompanyID  
-  
-    ORDER BY POM.POID DESC  
-  
-    FOR XML PATH('PO'),  
-    ROOT('Root'),  
-    TYPE  
-  
+    SELECT
+        POM.POID                         AS '@POID',
+        POM.PONo                         AS '@PONo',
+        POM.PODate                       AS '@PODate',
+        ISNULL(SS.SupplierName, '')      AS '@SupplierName',
+        ISNULL((SELECT SUM(PD.POQty * PD.Rate) FROM dbo.PODetail PD WHERE PD.POID = POM.POID), 0)
+                                         AS '@TotalAmount',
+        ISNULL(US.FullName, ISNULL(US.UserName, '')) AS '@CreatedBy',
+        POM.CreationDate                 AS '@CreationDate'
+    FROM dbo.POMaster POM
+    INNER JOIN dbo.Supplier_Setup SS ON SS.SupplierID = POM.SupplierID
+    LEFT JOIN dbo.User_Setup US      ON US.ID = POM.POCreatedBy
+    WHERE POM.Status = 'Pending'
+      AND (ISNULL(@CompanyID, 0) = 0 OR ISNULL(SS.CompanyID, @CompanyID) = @CompanyID)
+    ORDER BY POM.POID DESC
+    FOR XML PATH('PO'), ROOT('Root'), TYPE;
 END
 GO
+
 
 /* ==== USP_PO_PendingForGRN ==== */
 CREATE OR ALTER PROCEDURE USP_PO_PendingForGRN  
@@ -2362,26 +2117,35 @@ END
 GO
 
 /* ==== USP_PO_UpdateStatus ==== */
-CREATE OR ALTER PROCEDURE USP_PO_UpdateStatus
+-- Approves or rejects a PO. Only a Pending PO can change status, so an approved
+-- PO that already has goods received cannot be rejected afterwards.
+-- Returns the number of POs actually updated (0 or 1).
+CREATE OR ALTER PROCEDURE dbo.USP_PO_UpdateStatus
 (
-    @POID BIGINT,
-    @Status VARCHAR(50),
-    @ApprovedBy INT,
-    @Remarks VARCHAR(500)
+    @POID        BIGINT,
+    @Status      VARCHAR(50),
+    @ApprovedBy  INT,
+    @Remarks     VARCHAR(500)
 )
 AS
 BEGIN
+    SET NOCOUNT ON;
 
-    UPDATE POMaster
-    SET
-        Status = @Status,
-        ApprovedBy = @ApprovedBy,
-        ApprovalDate = GETDATE(),
-        ApprovalRemarks = @Remarks
-    WHERE POID = @POID
+    IF @Status NOT IN ('Approved', 'Rejected')
+        THROW 50001, 'Invalid status. Use Approved or Rejected.', 1;
 
+    UPDATE dbo.POMaster
+       SET Status          = @Status,
+           ApprovedBy      = @ApprovedBy,
+           ApprovalDate    = GETDATE(),
+           ApprovalRemarks = @Remarks
+     WHERE POID = @POID
+       AND Status = 'Pending';
+
+    SELECT @@ROWCOUNT AS UpdatedRows;
 END
 GO
+
 
 /* ==== USP_Requisition_Report ==== */
 CREATE OR ALTER PROCEDURE USP_Requisition_Report

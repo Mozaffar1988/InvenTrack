@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Globalization;
+using InvenTrack.Extensions;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -7,7 +10,6 @@ using System.Linq;
 using System.Text;
 using System.Web.Mvc;
 using System.Xml;
-using System.Data;
 
 using InvenTrack.Models.PurchaseOrder;
 
@@ -16,10 +18,6 @@ namespace InvenTrack.Controllers
     public class PurchaseOrderController
         : BaseController
     {
-        string connectionString =
-            ConfigurationManager
-            .ConnectionStrings["InvenTrackConnection"]
-            .ConnectionString;
 
         #region CREATE
 
@@ -346,19 +344,19 @@ namespace InvenTrack.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult POCreation(
     POCreateModel model,
     long[] selectedItems)
         {
             ModelState.Clear();
-            foreach (var item in model.PODetails)
+
+            if (model == null || model.PODetails == null)
             {
-                System.Diagnostics.Debug.WriteLine(
-                    item.ItemName +
-                    " Qty=" +
-                    item.POQty +
-                    " ReqDetailID=" +
-                    item.ReqDetailID);
+                TempData["msg"] =
+                    "Please select at least one item.";
+
+                return RedirectToAction("Create");
             }
             POCreateModel newModel =
                 new POCreateModel();
@@ -444,11 +442,32 @@ namespace InvenTrack.Controllers
 
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult SavePO(
     POCreateModel model)
         {
+            if (model == null || model.POMaster == null ||
+                model.PODetails == null || model.PODetails.Count == 0)
+            {
+                TempData["msg"] =
+                    "Please select at least one item.";
+
+                return RedirectToAction("Create");
+            }
+
             try
             {
+                if (DateFormat.IsUnset(model.POMaster.PODate))
+                {
+                    model.POMaster.PODate = DateTime.Today;
+                }
+
+                // number is assigned when saving, so a re-submitted form gets a new one
+                model.POMaster.PONo =
+                    GeneratePONo();
+
+                // supplier, quantities and the open requisition balance are
+                // validated by SP_PO_Save (THROW 50001 -> shown to the user)
                 string xmlData =
                     GenerateXML(
                         model.PODetails
@@ -511,13 +530,13 @@ namespace InvenTrack.Controllers
 
                     cmd.Parameters.AddWithValue(
                         "@CreatedBy",
-                        Session["UserID"] ?? 1
+                        UserID
                     );
 
-                    cmd.Parameters.AddWithValue(
+                    cmd.Parameters.Add(
                         "@XmlData",
-                        xmlData
-                    );
+                        SqlDbType.Xml
+                    ).Value = xmlData;
 
                     con.Open();
 
@@ -545,11 +564,20 @@ namespace InvenTrack.Controllers
             }
             catch (Exception ex)
             {
-                TempData["msg"] =
-                    ex.Message;
+                // show the form again with the message; the dropdown lists are not
+                // posted back, so they must be loaded again (the view needs them)
+                ModelState.AddModelError(
+                    "",
+                    ErrorHelper.Friendly(ex, "save the purchase order"));
+
+                model.Suppliers = GetSuppliers();
+                model.Currencies = GetCurrencies();
+                model.PaymentTerms = GetPaymentTerms();
+                model.PaymentModes = GetPaymentModes();
+                model.POTypes = GetPOTypes();
 
                 return View(
-                    "POCreation",
+                    "~/Views/PurchaseOrder/POCreation.cshtml",
                     model
                 );
             }
@@ -586,6 +614,11 @@ namespace InvenTrack.Controllers
 
                 con.Close();
 
+                if (string.IsNullOrWhiteSpace(xml))
+                {
+                    return HttpNotFound("Purchase order not found.");
+                }
+
                 doc.LoadXml(xml);
             }
 
@@ -595,48 +628,46 @@ namespace InvenTrack.Controllers
 
             model.POID =
                 Convert.ToInt64(
-                    master.Attributes["POID"].Value);
+                    master.Attr("POID"));
 
             model.PONO =
-                master.Attributes["PONO"].Value;
+                master.Attr("PONO");
 
             model.CompanyName =
-                master.Attributes["Companyname"].Value;
+                master.Attr("Companyname");
 
             model.SupplierName =
-                master.Attributes["SupplierName"].Value;
+                master.Attr("SupplierName");
 
             model.Currency =
-                master.Attributes["Currency"].Value;
+                master.Attr("Currency");
 
             model.PaymentTerm =
-                master.Attributes["PaymentTerm"].Value;
+                master.Attr("PaymentTerm");
 
             model.PaymentMode =
-                master.Attributes["PaymentMode"].Value;
+                master.Attr("PaymentMode");
 
             model.POType =
-                master.Attributes["POType"].Value;
+                master.Attr("POType");
 
             model.CreatedBy =
-                master.Attributes["CreatedBy"].Value;
+                master.Attr("CreatedBy");
 
             model.ApprovalName =
-                master.Attributes["ApprovalName"].Value;
+                master.Attr("ApprovalName");
 
             model.Remarks =
-                master.Attributes["Remarks"].Value;
+                master.Attr("Remarks");
 
             model.PODate =
                 Convert.ToDateTime(
-                    master.Attributes["PODate"].Value);
+                    master.Attr("PODate"));
             model.CompanyAddress =
-            master.Attributes["CompanyAddress"]
-            .Value;
+            master.Attr("CompanyAddress");
 
             model.SupplierAddress =
-                master.Attributes["SupplierAddress"]
-                .Value;
+                master.Attr("SupplierAddress");
 
             foreach (
                 XmlNode detail
@@ -647,31 +678,25 @@ namespace InvenTrack.Controllers
                     {
                         PODetailID =
                             Convert.ToInt64(
-                                detail.Attributes["PODetailID"]
-                                .Value),
+                                detail.Attr("PODetailID")),
 
                         ItemName =
-                            detail.Attributes["ItemName"]
-                            .Value,
+                            detail.Attr("ItemName"),
 
                         Unit =
-                            detail.Attributes["Unit"]
-                            .Value,
+                            detail.Attr("Unit"),
 
                         POQty =
                             Convert.ToDecimal(
-                                detail.Attributes["POQty"]
-                                .Value),
+                                detail.Attr("POQty")),
 
                         Rate =
                             Convert.ToDecimal(
-                                detail.Attributes["Rate"]
-                                .Value),
+                                detail.Attr("Rate")),
 
                         Amount =
                             Convert.ToDecimal(
-                                detail.Attributes["Amount"]
-                                .Value)
+                                detail.Attr("Amount"))
                     });
             }
 
@@ -709,15 +734,15 @@ namespace InvenTrack.Controllers
                     + "</UnitID>");
 
                 sb.Append("<POQty>"
-                    + item.POQty
+                    + item.POQty.ToString(CultureInfo.InvariantCulture)
                     + "</POQty>");
 
                 sb.Append("<Rate>"
-                    + item.Rate
+                    + item.Rate.ToString(CultureInfo.InvariantCulture)
                     + "</Rate>");
 
                 sb.Append("<Amount>"
-                    + item.Amount
+                    + item.Amount.ToString(CultureInfo.InvariantCulture)
                     + "</Amount>");
 
                 sb.Append("</Row>");
@@ -924,9 +949,10 @@ namespace InvenTrack.Controllers
                 cmd.CommandType =
                     CommandType.StoredProcedure;
 
+                // int from the session helper: 0 (= all companies) when the user has none
                 cmd.Parameters.AddWithValue(
                     "@CompanyID",
-                    Session["CompanyID"]);
+                    CompanyID);
 
                 con.Open();
 
@@ -959,84 +985,123 @@ namespace InvenTrack.Controllers
                     {
                         POID =
                             Convert.ToInt64(
-                                node.Attributes["POID"]
-                                .Value),
+                                node.Attr("POID")),
 
                         PONo =
-                            node.Attributes["PONo"]
-                            .Value,
+                            node.Attr("PONo"),
 
                         SupplierName =
-                            node.Attributes["SupplierName"]
-                            .Value,
+                            node.Attr("SupplierName"),
 
                         TotalAmount =
                             Convert.ToDecimal(
-                                node.Attributes["TotalAmount"]
-                                .Value),
+                                node.Attr("TotalAmount")),
 
                         PODate =
                             Convert.ToDateTime(
-                                node.Attributes["PODate"]
-                                .Value),
+                                node.Attr("PODate")),
 
                         CreationDate =
                             Convert.ToDateTime(
-                                node.Attributes["CreationDate"]
-                                .Value),
+                                node.Attr("CreationDate")),
 
                         CreatedBy =
-                            node.Attributes["CreatedBy"]
-                            .Value
+                            node.Attr("CreatedBy")
                     });
             }
 
             return View(list);
         }
 
+        /// <summary>
+        /// Approves or rejects the selected POs. Only Pending POs change
+        /// (USP_PO_UpdateStatus); returns { ok, message } for the page.
+        /// </summary>
         [HttpPost]
+        [ValidateJsonAntiForgeryToken]
         public JsonResult UpdatePOStatus(
      POApprovalRequest request)
         {
-            foreach (var item
-                in request.Items)
+            if (request == null ||
+                request.Items == null ||
+                request.Items.Count == 0)
+            {
+                return Json(new { ok = false, message = "Please select at least one PO." });
+            }
+
+            if (request.Status != "Approved" &&
+                request.Status != "Rejected")
+            {
+                return Json(new { ok = false, message = "Invalid status." });
+            }
+
+            int updated = 0;
+
+            try
             {
                 using (SqlConnection con =
                     new SqlConnection(connectionString))
                 {
-                    SqlCommand cmd =
-                        new SqlCommand(
-                            "USP_PO_UpdateStatus",
-                            con);
-
-                    cmd.CommandType =
-                        CommandType.StoredProcedure;
-
-                    cmd.Parameters.AddWithValue(
-                        "@POID",
-                        item.POID);
-
-                    cmd.Parameters.AddWithValue(
-                        "@Status",
-                        request.Status);
-
-                    cmd.Parameters.AddWithValue(
-                        "@ApprovedBy",
-                        Session["UserID"]);
-
-                    cmd.Parameters.AddWithValue(
-                        "@Remarks",
-                        item.Remarks ?? "");
-
                     con.Open();
 
-                    cmd.ExecuteNonQuery();
+                    foreach (var item
+                        in request.Items)
+                    {
+                        using (SqlCommand cmd =
+                            new SqlCommand(
+                                "USP_PO_UpdateStatus",
+                                con))
+                        {
+                            cmd.CommandType =
+                                CommandType.StoredProcedure;
 
-                    con.Close();
+                            cmd.Parameters.AddWithValue(
+                                "@POID",
+                                item.POID);
+
+                            cmd.Parameters.AddWithValue(
+                                "@Status",
+                                request.Status);
+
+                            cmd.Parameters.AddWithValue(
+                                "@ApprovedBy",
+                                UserID);
+
+                            cmd.Parameters.AddWithValue(
+                                "@Remarks",
+                                item.Remarks ?? "");
+
+                            updated +=
+                                Convert.ToInt32(
+                                    cmd.ExecuteScalar());
+                        }
+                    }
                 }
             }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    ok = false,
+                    message = ErrorHelper.Friendly(ex, "update the PO status")
+                });
+            }
 
-            return Json(true);
+            int skipped =
+                request.Items.Count - updated;
+
+            string message =
+                updated + " PO(s) " +
+                request.Status.ToLowerInvariant() + ".";
+
+            if (skipped > 0)
+            {
+                message +=
+                    " " + skipped +
+                    " PO(s) were skipped because they are no longer pending.";
+            }
+
+            return Json(new { ok = updated > 0, message = message });
         }
 
         private List<SelectListItem> GetCompanies()

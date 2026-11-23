@@ -1,4 +1,5 @@
 ﻿using System;
+using InvenTrack.Extensions;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -45,6 +46,11 @@ namespace InvenTrack.Controllers
         public ActionResult POReport(
             POReportModel model)
         {
+            DateTime from = model.FromDate, to = model.ToDate;
+            NormalizeRange(ref from, ref to);
+            model.FromDate = from;
+            model.ToDate = to;
+
             model.Companies =
                 GetCompanies();
 
@@ -117,42 +123,33 @@ namespace InvenTrack.Controllers
                         {
                             POID =
                                 Convert.ToInt64(
-                                    node.Attributes["POID"]
-                                    .Value),
+                                    node.Attr("POID")),
 
                             PONo =
-                                node.Attributes["PONo"]
-                                .Value,
+                                node.Attr("PONo"),
 
                             CompanyName =
-                                node.Attributes["CompanyName"]
-                                .Value,
+                                node.Attr("CompanyName"),
 
                             SupplierName =
-                                node.Attributes["SupplierName"]
-                                .Value,
+                                node.Attr("SupplierName"),
 
                             Status =
-                                node.Attributes["Status"]
-                                .Value,
+                                node.Attr("Status"),
 
                             CreatedBy =
-                                node.Attributes["CreatedBy"]
-                                .Value,
+                                node.Attr("CreatedBy"),
 
                             ApprovedBy =
-                                node.Attributes["ApprovedBy"]
-                                .Value,
+                                node.Attr("ApprovedBy"),
 
                             TotalAmount =
                                 Convert.ToDecimal(
-                                    node.Attributes["TotalAmount"]
-                                    .Value),
+                                    node.Attr("TotalAmount")),
 
                             PODate =
                                 Convert.ToDateTime(
-                                    node.Attributes["PODate"]
-                                    .Value)
+                                    node.Attr("PODate"))
                         });
                 }
             }
@@ -261,6 +258,27 @@ namespace InvenTrack.Controllers
         }
 
         #endregion
+
+        /// <summary>
+        /// Empty date boxes post as DateTime.MinValue, which SQL Server's datetime
+        /// cannot store (the query would fail). Use the default last-month range
+        /// instead, and swap the dates if they were entered the wrong way round.
+        /// </summary>
+        private static void NormalizeRange(ref DateTime from, ref DateTime to)
+        {
+            if (DateFormat.IsUnset(to))
+                to = DateTime.Today;
+
+            if (DateFormat.IsUnset(from))
+                from = to.AddMonths(-1);
+
+            if (from > to)
+            {
+                DateTime swap = from;
+                from = to;
+                to = swap;
+            }
+        }
 
         #region EXCEL EXPORT
 
@@ -538,6 +556,11 @@ namespace InvenTrack.Controllers
         public ActionResult RequisitionReport(
     RequisitionReportModel model)
         {
+            DateTime from = model.FromDate, to = model.ToDate;
+            NormalizeRange(ref from, ref to);
+            model.FromDate = from;
+            model.ToDate = to;
+
             model.Companies =
                 GetCompanies();
 
@@ -610,38 +633,30 @@ namespace InvenTrack.Controllers
                         {
                             ReqID =
                                 Convert.ToInt64(
-                                    node.Attributes["ReqID"]
-                                    .Value),
+                                    node.Attr("ReqID")),
 
                             ReqNo =
-                                node.Attributes["ReqNo"]
-                                .Value,
+                                node.Attr("ReqNo"),
 
                             CompanyName =
-                                node.Attributes["CompanyName"]
-                                .Value,
+                                node.Attr("CompanyName"),
 
                             WarehouseName =
-                                node.Attributes["WarehouseName"]
-                                .Value,
+                                node.Attr("WarehouseName"),
 
                             Status =
-                                node.Attributes["Status"]
-                                .Value,
+                                node.Attr("Status"),
 
                             CreatedBy =
-                                node.Attributes["CreatedBy"]
-                                .Value,
+                                node.Attr("CreatedBy"),
 
                             ReqDate =
                                 Convert.ToDateTime(
-                                    node.Attributes["ReqDate"]
-                                    .Value),
+                                    node.Attr("ReqDate")),
 
                             CreationDate =
                                 Convert.ToDateTime(
-                                    node.Attributes["CreationDate"]
-                                    .Value)
+                                    node.Attr("CreationDate"))
                         });
                 }
             }

@@ -1,4 +1,5 @@
 using System;
+using InvenTrack.Extensions;
 using System.IO;
 using System.Linq;
 using System.Web;
@@ -79,7 +80,7 @@ namespace InvenTrack.Controllers
                 if (newLogoPath != null && newLogoPath != CompanySettings.DefaultLogo)
                     DeleteUploadedFile(newLogoPath);
 
-                ModelState.AddModelError("", "Settings could not be saved: " + ex.Message);
+                ModelState.AddModelError("", ErrorHelper.Friendly(ex, "save the settings"));
                 model.LogoPath = oldLogo;
                 return View(model);
             }

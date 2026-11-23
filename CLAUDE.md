@@ -82,4 +82,41 @@ Demo logins (from `DB_Scripts/03_sample_data.sql`): `admin` / `Admin@123`,
   `Requisition` table. Purchasing screens exclude `ReqNo LIKE 'MR-%'`, and quantity
   on rejected POs is not counted as ordered.
 - `BaseController` redirects to login when `Session["UserID"]` is empty
-  (except `HomeController`, which checks itself).
+  (except `HomeController`, which checks itself). Use its `UserID` / `CompanyID` /
+  `BusinessID` (int) and the inherited `connectionString`; do not redeclare them.
+
+## Error handling, dates, XML (keep these patterns)
+
+- **Never show `ex.Message` to users.** Use `ErrorHelper.Friendly(ex, "save the ...")`
+  (`Services/ErrorHelper.cs`): stored-procedure messages (`THROW 50001` / RAISERROR,
+  number >= 50000) and `UserInputException` pass through; anything technical is
+  logged to `App_Data/Logs/errors-yyyyMMdd.log` (+ Trace) and replaced by plain text.
+  Business-rule validation belongs in the procedure as `THROW 50001, 'message', 1`.
+- Unhandled exceptions: `LogAndHandleErrorAttribute` (global filter) logs them;
+  `customErrors="RemoteOnly"` shows `Views/Shared/Error.cshtml` to remote users and
+  the full error on the developer's own PC. `Application_Error` logs non-MVC errors.
+- **Dates:** standard display formats are `dd-MMM-yyyy` and `dd-MMM-yyyy HH:mm`
+  (`Extensions/DateFormat.cs`: `ToDisplayDate()`, `ToDisplayDateTime()`,
+  `DateFormat.ToDisplayAuto(dbValue)`). Never render a `DateTime` raw. In Razor, a
+  call split over two lines must be wrapped in `@( ... )`, otherwise the second line
+  is printed as text. Empty date inputs bind to `DateTime.MinValue`: check
+  `DateFormat.IsUnset()` before sending dates to SQL.
+- Culture is fixed to `en-US` in `Web.config` (`<globalization>`). Numbers written
+  into XML for procedures use `CultureInfo.InvariantCulture`.
+- **FOR XML results:** SQL Server omits NULL attributes. Read them with
+  `node.Attr("Name")` (`Extensions/XmlExtensions.cs`), never
+  `node.Attributes["Name"].Value`. An empty result (`XmlExtensions.LoadOrNull`
+  returns null) means "not found" -> `HttpNotFound(...)`.
+- Document numbers (REQ-/PO-/GRN-) are generated on the server when saving, not
+  taken from the posted form.
+- **Anti-forgery:** every POST form has `@Html.AntiForgeryToken()` +
+  `[ValidateAntiForgeryToken]`. JSON AJAX posts send the token in the
+  `RequestVerificationToken` header and use `[ValidateJsonAntiForgeryToken]`.
+- jQuery (2.1.4, local) is loaded in the layout `<head>`, so inline page scripts can
+  use `$`. Do not add jQuery / jQuery UI from a CDN; use the local bundles
+  (`~/AdminLTE/plugins/jquery-ui/js`), the app must work offline.
+- `SP_PO_Save` links each PO line to its own requisition line (MERGE ... OUTPUT) and
+  checks the open balance; `USP_GRN_Save` accepts only approved POs and takes item,
+  unit, PO qty and rate from the PO line (not from the browser).
+- Database regression tests: `DB_Scripts/tests/T*.sql` (each runs in a transaction and
+  rolls back; run them after changing procedures).

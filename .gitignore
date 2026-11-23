@@ -348,3 +348,6 @@ InvenTrack/Content/uploads/*
 
 # Local editor / tool settings
 .claude/
+
+# Error logs written by ErrorHelper
+InvenTrack/App_Data/Logs/

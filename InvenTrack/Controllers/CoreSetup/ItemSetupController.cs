@@ -1,4 +1,5 @@
 ﻿using System;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data.SqlClient;
@@ -11,10 +12,6 @@ namespace InvenTrack.Controllers
 {
     public class ItemSetupController : BaseController
     {
-        string connectionString =
-            ConfigurationManager
-            .ConnectionStrings["InvenTrackConnection"]
-            .ConnectionString;
 
         #region CREATE
 
@@ -38,6 +35,11 @@ namespace InvenTrack.Controllers
         {
             try
             {
+                UserInputException.Required(model.ItemSetup.ItemCode, "Item code");
+                UserInputException.Required(model.ItemSetup.ItemName, "Item name");
+                UserInputException.Selected(model.ItemSetup.CategoryID, "a category");
+                UserInputException.Selected(model.ItemSetup.UnitID, "a unit");
+
                 SaveItem(model.ItemSetup);
 
                 TempData.Put("ResponseMessage",
@@ -57,7 +59,7 @@ namespace InvenTrack.Controllers
                 TempData.Put("ResponseMessage",
                     new ResponseModel
                     {
-                        Message = ex.Message,
+                        Message = ErrorHelper.Friendly(ex, "save"),
 
                         Type = ResponseTypes.Error
                     });

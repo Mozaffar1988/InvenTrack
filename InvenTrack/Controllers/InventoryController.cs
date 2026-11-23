@@ -1,4 +1,6 @@
 using System;
+using InvenTrack.Extensions;
+using InvenTrack.Services;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -175,8 +177,7 @@ namespace InvenTrack.Controllers
 
         private JsonResult JFail(Exception ex)
         {
-            var sql = ex as SqlException;
-            string msg = sql != null && sql.Number == 50001 ? sql.Message : "Could not save: " + ex.Message;
+            string msg = ErrorHelper.Friendly(ex, "save");
             return Json(new { ok = false, message = msg });
         }
 
@@ -199,7 +200,7 @@ namespace InvenTrack.Controllers
         public ActionResult Dashboard()
         {
             try { return View("Dashboard", ProcSet("USP_INV_Dashboard")); }
-            catch (Exception ex) { ViewBag.Error = ex.Message; return View("Dashboard", new DataSet()); }
+            catch (Exception ex) { ViewBag.Error = ErrorHelper.Friendly(ex, "load the dashboard"); return View("Dashboard", new DataSet()); }
         }
 
         // =====================================================================
@@ -236,7 +237,7 @@ namespace InvenTrack.Controllers
                                  ORDER BY w.WorkOrderID DESC",
                     P("@f", D(from)), P("@t", D(to)), P("@s", status ?? ""), P("@q", search ?? ""));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -350,7 +351,7 @@ namespace InvenTrack.Controllers
                                  ORDER BY r.ID DESC",
                     P("@f", D(from)), P("@t", D(to)), P("@s", status ?? ""), P("@w", I(warehouse)));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -472,7 +473,7 @@ namespace InvenTrack.Controllers
                 p.Data = Proc("USP_INV_MR_Report", P("@FromDate", D(from)), P("@ToDate", D(to)), P("@Status", status ?? ""),
                               P("@WarehouseID", I(warehouse)), P("@WorkOrderID", I(workOrder)));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -497,7 +498,7 @@ namespace InvenTrack.Controllers
                                  WHERE (@f IS NULL OR s.IssueDate >= @f) AND (@t IS NULL OR s.IssueDate < DATEADD(DAY,1,@t)) AND (@w IS NULL OR s.WarehouseID=@w)
                                  ORDER BY s.IssueID DESC", P("@f", D(from)), P("@t", D(to)), P("@w", I(warehouse)));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -579,7 +580,7 @@ namespace InvenTrack.Controllers
                 p.Data = Proc("USP_INV_StockLedger", P("@ItemID", I(item)), P("@WarehouseID", I(warehouse)),
                               P("@FromDate", D(from) ?? DateTime.Today), P("@ToDate", D(to) ?? DateTime.Today));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -598,7 +599,7 @@ namespace InvenTrack.Controllers
             {
                 p.Data = Proc("USP_INV_StockSummary", P("@WarehouseID", I(warehouse)), P("@CategoryID", I(category)), P("@Search", search ?? ""), P("@HideZero", hideZero == "true" || hideZero == "on" ? 1 : 0));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -620,7 +621,7 @@ namespace InvenTrack.Controllers
                                  WHERE (@f IS NULL OR t.TransferDate >= @f) AND (@t IS NULL OR t.TransferDate < DATEADD(DAY,1,@t))
                                  ORDER BY t.TransferID DESC", P("@f", D(from)), P("@t", D(to)));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -683,7 +684,7 @@ namespace InvenTrack.Controllers
                                  WHERE (@f IS NULL OR a.AdjDate >= @f) AND (@t IS NULL OR a.AdjDate < DATEADD(DAY,1,@t)) AND (@w IS NULL OR a.WarehouseID=@w)
                                  ORDER BY a.AdjID DESC", P("@f", D(from)), P("@t", D(to)), P("@w", I(warehouse)));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -752,7 +753,7 @@ namespace InvenTrack.Controllers
                                  WHERE (@f IS NULL OR v.PVDate >= @f) AND (@t IS NULL OR v.PVDate < DATEADD(DAY,1,@t)) AND (@s='' OR v.Status=@s)
                                  ORDER BY v.PVID DESC", P("@f", D(from)), P("@t", D(to)), P("@s", status ?? ""));
             }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -769,7 +770,7 @@ namespace InvenTrack.Controllers
                 if (h.Rows.Count == 0) return HttpNotFound();
                 var r = h.Rows[0];
                 no = S(r, "PVNo"); dt = DS(r["PVDate"]); wh = S(r, "WarehouseID"); rem = S(r, "Remarks"); status = S(r, "Status");
-                if (status == "Posted") page.ApprovalInfo = "Posted on " + Convert.ToDateTime(r["PostedDate"]).ToString("dd-MMM-yyyy HH:mm") + (string.IsNullOrEmpty(S(r, "AdjNo")) ? " - no differences, no adjustment needed." : " - adjustment " + S(r, "AdjNo"));
+                if (status == "Posted") page.ApprovalInfo = "Posted on " + DateFormat.ToDisplayAuto(r["PostedDate"]) + (string.IsNullOrEmpty(S(r, "AdjNo")) ? " - no differences, no adjustment needed." : " - adjustment " + S(r, "AdjNo"));
                 foreach (DataRow m in Query(@"SELECT d.ItemID, i.ItemCode + ' - ' + i.ItemName AS ItemName, ISNULL(u.UnitName,'') AS UnitName, d.PhysicalQty, d.SystemQty, d.Remarks,
                                                      dbo.FN_INV_Stock(d.ItemID, @wh) AS LiveQty
                                               FROM INV_PhysicalVerificationDetail d JOIN Item_Setup i ON i.ID=d.ItemID LEFT JOIN Item_Unit u ON u.Id=d.UnitID WHERE d.PVID=@id ORDER BY d.ID",
@@ -851,7 +852,7 @@ namespace InvenTrack.Controllers
             p.Filters.Add(new FilterField { Name = "warehouse", Label = "Warehouse", Type = "select", Value = warehouse, Options = Warehouses(true) });
             p.Filters.Add(new FilterField { Name = "category", Label = "Category", Type = "select", Value = category, Options = Categories() });
             try { p.Data = Proc("USP_INV_StockValuation", P("@AsOnDate", D(asOn)), P("@WarehouseID", I(warehouse)), P("@CategoryID", I(category))); }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
 
@@ -863,7 +864,7 @@ namespace InvenTrack.Controllers
             var p = new ReportPage { Title = "Low Stock / Reorder Alert", Action = "LowStock", HiddenColumns = new List<string> { "ItemID" }, StatusColumn = "AlertStatus" };
             p.Filters.Add(new FilterField { Name = "warehouse", Label = "Warehouse", Type = "select", Value = warehouse, Options = Warehouses(true) });
             try { p.Data = Proc("USP_INV_LowStock", P("@WarehouseID", I(warehouse))); }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (Exception ex) { p.Error = ErrorHelper.Friendly(ex, "load the report"); }
             return View("Report", p);
         }
     }

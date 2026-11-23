@@ -6,8 +6,8 @@ namespace InvenTrack
     {
         public static void RegisterGlobalFilters(GlobalFilterCollection filters)
         {
-            filters.Add(new HandleErrorAttribute());
-            //filters.Add(new AuthorizeAttribute());
+            // logs every unhandled exception, then shows Views/Shared/Error.cshtml
+            filters.Add(new InvenTrack.Services.LogAndHandleErrorAttribute());
         }
     }
 }

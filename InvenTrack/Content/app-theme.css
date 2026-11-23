@@ -553,3 +553,26 @@ label, .control-label {
     .content { padding: 12px 16px 20px; }
     .navbar-page-title { display: none; }
 }
+
+/* ---------- Autocomplete (local jQuery UI, no CDN stylesheet) ---------- */
+.ui-autocomplete {
+    position: absolute;
+    z-index: 2000;
+    max-height: 260px;
+    overflow-y: auto;
+    list-style: none;
+    margin: 2px 0 0;
+    padding: 4px 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+    font-size: 13px;
+}
+
+.ui-autocomplete .ui-menu-item { padding: 0; }
+.ui-autocomplete .ui-menu-item-wrapper,
+.ui-autocomplete .ui-menu-item a { display: block; padding: 6px 12px; color: var(--ink); cursor: pointer; }
+.ui-autocomplete .ui-state-active,
+.ui-autocomplete .ui-state-focus { background: var(--brand-50); color: var(--brand-700); border: 0; margin: 0; }
+.ui-helper-hidden-accessible { position: absolute; left: -9999px; }

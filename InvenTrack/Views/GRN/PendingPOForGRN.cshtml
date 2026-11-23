@@ -4,6 +4,11 @@
     ViewBag.Title = "Pending PO For GRN";
 }
 
+@if (TempData["msg"] != null)
+{
+    <div class="alert alert-warning">@TempData["msg"]</div>
+}
+
 <h2>
 
 
@@ -221,7 +226,7 @@
 
                                 @(item.PODate
                                 .ToString(
-                                "dd/MMM/yyyy"))
+                                InvenTrack.Extensions.DateFormat.Date))
 
                             </td>
 
@@ -316,10 +321,7 @@
 
 @section scripts{
 
-    <link rel="stylesheet"
-          href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" />
-
-    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+    @Scripts.Render("~/AdminLTE/plugins/jquery-ui/js")
 
     <script>
 

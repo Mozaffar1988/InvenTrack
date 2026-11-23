@@ -24,6 +24,8 @@
     @Styles.Render("~/AdminLTE/dist/css")
     <link href="~/Content/app-theme.css" rel="stylesheet" />
     @RenderSection("styles", required: false)
+    @* jQuery loads first (in head) because many pages run inline scripts in the body *@
+    @Scripts.Render("~/AdminLTE/plugins/jquery/js")
 </head>
 <body class="hold-transition sidebar-mini app-theme">
     <div class="wrapper">
@@ -239,7 +241,6 @@
         </footer>
     </div>
 
-    @Scripts.Render("~/AdminLTE/plugins/jquery/js")
     @RenderSection("menu", required: false)
     @Scripts.Render("~/AdminLTE/bootstrap/js")
     @Scripts.Render("~/AdminLTE/plugins/slimscroll/js")

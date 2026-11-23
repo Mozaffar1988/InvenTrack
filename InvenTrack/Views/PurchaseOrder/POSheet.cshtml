@@ -324,7 +324,7 @@
 
                 <br />
 
-                @Model.ApprovalName
+                @(string.IsNullOrWhiteSpace(Model.ApprovalName) ? "(not approved yet)" : Model.ApprovalName)
 
             </td>
 
