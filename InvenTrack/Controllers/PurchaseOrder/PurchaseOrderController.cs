@@ -47,9 +47,11 @@ namespace InvenTrack.Controllers
             model.POTypes =
                 GetPOTypes();
 
+            // same window as GetSelectedReqDetails: a requisition older than one month
+            // with an open balance must still be orderable (the dashboard counts it)
             model.PODetails =
                 GetPendingReqList(
-                    DateTime.Now.AddMonths(-1),
+                    DateTime.Now.AddYears(-5),
                     DateTime.Now
                 );
 

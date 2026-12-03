@@ -215,6 +215,30 @@
 
                     <div class="form-group">
 
+                        <label>Opening Stock Warehouse</label>
+
+                        @Html.DropDownListFor(
+                            m => m.ItemSetup.OpeningWarehouseID,
+
+                            new SelectList(
+                                Model.Warehouses,
+                                "Value",
+                                "Text"
+                            ),
+
+                            "Select Warehouse (needed for opening stock)",
+
+                            new { @class = "form-control" }
+                        )
+
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group">
+
                         <label>Stock Type</label>
 
                         @Html.DropDownListFor(

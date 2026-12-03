@@ -18,6 +18,9 @@ namespace InvenTrack.Models.CoreSetup
 
         public decimal OpeningStock { get; set; }
 
+        /// <summary>Warehouse that receives the opening stock (posted to the stock ledger).</summary>
+        public int OpeningWarehouseID { get; set; }
+
         public decimal ReOrderLevel { get; set; }
 
         public string StockType { get; set; }
@@ -39,6 +42,9 @@ namespace InvenTrack.Models.CoreSetup
             = new List<SelectListItem>();
 
         public List<SelectListItem> Units { get; set; }
+            = new List<SelectListItem>();
+
+        public List<SelectListItem> Warehouses { get; set; }
             = new List<SelectListItem>();
     }
 }

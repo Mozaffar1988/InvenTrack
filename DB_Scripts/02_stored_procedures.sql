@@ -274,6 +274,18 @@ BEGIN
     IF EXISTS (SELECT 1 FROM @Temp t WHERE NOT EXISTS (SELECT 1 FROM dbo.Item_Setup i WHERE i.ID = t.ItemID))
         THROW 50001, 'One of the items is not valid.', 1;
 
+    -- every PO line must come from a purchase requisition line (never a material
+    -- requisition MR-...) and order the same item
+    IF EXISTS (SELECT 1 FROM @Temp t
+               LEFT JOIN dbo.RequisitionDetail RD ON RD.ID = t.ReqDetailID
+               LEFT JOIN dbo.Requisition R ON R.ID = RD.ReqID
+               WHERE RD.ID IS NULL OR ISNULL(R.ReqNo, '') LIKE 'MR-%' OR RD.ItemID <> t.ItemID)
+        THROW 50001, 'One of the lines does not belong to an open purchase requisition. Please reload and try again.', 1;
+
+    -- requisition id and unit come from the requisition line, not from the browser
+    UPDATE t SET ReqID = RD.ReqID, UnitID = RD.UnitID
+    FROM @Temp t JOIN dbo.RequisitionDetail RD ON RD.ID = t.ReqDetailID;
+
     BEGIN TRAN;
 
     -- open balance per requisition line (locked so two POs cannot both take it)

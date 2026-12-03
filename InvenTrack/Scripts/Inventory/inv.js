@@ -8,7 +8,11 @@
     var token = $('input[name="__RequestVerificationToken"]').first().val();
     var lockedByRef = false;   // lines come from a requisition
 
-    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+    // also escapes quotes: values are put inside value="..." attributes
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
     function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
     function fmt(v) { return v == null || v === '' ? '' : (Math.round(parseFloat(v) * 10000) / 10000).toLocaleString('en-US', { maximumFractionDigits: 4 }); }
     function show(type, text) {

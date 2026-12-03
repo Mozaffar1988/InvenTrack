@@ -526,6 +526,7 @@ namespace InvenTrack.Controllers
                 ReqNo
             FROM Requisition
             WHERE ReqNo LIKE @Search
+              AND ReqNo NOT LIKE 'MR-%'   -- purchase requisition report only
             ORDER BY ID DESC",
 
                     con);

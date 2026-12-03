@@ -115,7 +115,8 @@ namespace InvenTrack.Controllers
 
                 cmd.Parameters.AddWithValue(
                     "@SupplierCode",
-                    supplier.SupplierCode
+                    // optional field: a blank code used to make the insert fail
+                    supplier.SupplierCode ?? (object)DBNull.Value
                 );
 
                 cmd.Parameters.AddWithValue(
