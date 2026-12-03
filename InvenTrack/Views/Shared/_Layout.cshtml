@@ -61,9 +61,9 @@
                                     }
                                 </li>
                                 <li><a href="@Url.Action("DashboardV1", "Home")"><i class="fa fa-tachometer"></i> Dashboard</a></li>
-                                <li><a href="@Url.Action("Create", "UserSetup")"><i class="fa fa-users"></i> User setup</a></li>
                                 @if (isAdmin)
                                 {
+                                    <li><a href="@Url.Action("Create", "UserSetup")"><i class="fa fa-users"></i> User setup</a></li>
                                     <li><a href="@Url.Action("Index", "CompanySettings")"><i class="fa fa-building"></i> Company settings</a></li>
                                 }
                                 <li class="divider"></li>
@@ -190,11 +190,14 @@
                             <li><a href="@Url.Action("Create", "BuyerSetup")"><i class="fa fa-circle-o"></i> Buyers</a></li>
                         </ul>
                     </li>
-                    <li>
-                        <a href="@Url.Action("Create", "UserSetup")">
-                            <i class="fa fa-users"></i> <span>Users</span>
-                        </a>
-                    </li>
+                    @if (isAdmin)
+                    {
+                        <li>
+                            <a href="@Url.Action("Create", "UserSetup")">
+                                <i class="fa fa-users"></i> <span>Users</span>
+                            </a>
+                        </li>
+                    }
                     @if (isAdmin)
                     {
                         <li>

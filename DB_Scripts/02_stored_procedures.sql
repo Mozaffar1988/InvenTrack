@@ -1272,8 +1272,8 @@ BEGIN
            ISNULL((SELECT SUM(b.Bal * dbo.FN_INV_AvgRate(b.ItemID, NULL))
                    FROM (SELECT ItemID, SUM(TransactionQty) Bal FROM dbo.StockTransaction WHERE ISNULL(Status,1)=1 GROUP BY ItemID) b),0) AS StockValue,
            ISNULL(@lowCnt,0) AS LowStockItems, ISNULL(@outCnt,0) AS OutOfStockItems,
-           (SELECT COUNT(*) FROM dbo.Requisition WHERE Status='Pending') AS PendingMR,
-           (SELECT COUNT(*) FROM dbo.Requisition WHERE Status IN ('Approved','Partially Issued')) AS AwaitingIssueMR,
+           (SELECT COUNT(*) FROM dbo.Requisition WHERE Status='Pending' AND ReqNo LIKE 'MR-%') AS PendingMR,
+           (SELECT COUNT(*) FROM dbo.Requisition WHERE Status IN ('Approved','Partially Issued') AND ReqNo LIKE 'MR-%') AS AwaitingIssueMR,
            (SELECT COUNT(*) FROM dbo.INV_WorkOrder WHERE Status IN ('Planned','Released','InProgress')) AS OpenWorkOrders,
            (SELECT COUNT(*) FROM dbo.INV_StockIssue WHERE CAST(IssueDate AS date)=CAST(GETDATE() AS date)) AS TodayIssues,
            (SELECT COUNT(*) FROM dbo.INV_PhysicalVerification WHERE Status='Draft') AS DraftVerifications;
@@ -1329,10 +1329,13 @@ BEGIN
         IF @ReqID IS NOT NULL AND @ReqID > 0
         BEGIN
             DECLARE @rs varchar(50), @rwo bigint;
-            SELECT @rs = Status, @rwo = WorkOrderID FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID;
+            -- only material requisitions (MR-...) are issued from store; purchase requisitions go to PO
+            SELECT @rs = Status, @rwo = WorkOrderID FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID AND ReqNo LIKE 'MR-%';
             IF @rs IS NULL THROW 50001, 'Requisition not found.', 1;
             IF @rs NOT IN ('Approved','Partially Issued') THROW 50001, 'Requisition must be Approved before issue.', 1;
             IF EXISTS (SELECT 1 FROM @Lines WHERE RefID IS NULL) THROW 50001, 'Every line must reference a requisition line.', 1;
+            -- two lines on the same requisition line would each pass the balance check below
+            IF EXISTS (SELECT 1 FROM @Lines GROUP BY RefID HAVING COUNT(*) > 1) THROW 50001, 'The same requisition line was entered more than once.', 1;
             IF EXISTS (SELECT 1 FROM @Lines l LEFT JOIN dbo.RequisitionDetail d ON d.ID=l.RefID AND d.ReqID=@ReqID
                        WHERE d.ID IS NULL OR d.ItemID <> l.ItemID) THROW 50001, 'Line does not belong to the requisition.', 1;
             IF EXISTS (SELECT 1 FROM @Lines l JOIN dbo.RequisitionDetail d ON d.ID=l.RefID
@@ -1434,11 +1437,11 @@ AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
     BEGIN TRY
-        IF @Action NOT IN ('Approved','Rejected') THROW 50001, 'Invalid action.', 1;
+        IF ISNULL(@Action,'') NOT IN ('Approved','Rejected') THROW 50001, 'Invalid action.', 1;
         IF @Action = 'Rejected' AND LTRIM(RTRIM(ISNULL(@Remarks,''))) = '' THROW 50001, 'Rejection reason is required.', 1;
         BEGIN TRAN;
         DECLARE @st varchar(50), @creator int;
-        SELECT @st = Status, @creator = CreatedBy FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID;
+        SELECT @st = Status, @creator = CreatedBy FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID AND ReqNo LIKE 'MR-%';
         IF @st IS NULL THROW 50001, 'Requisition not found.', 1;
         IF @st <> 'Pending' THROW 50001, 'Only Pending requisition can be approved / rejected.', 1;
         IF @creator = @UserID THROW 50001, 'Requisition creator cannot approve their own requisition.', 1;
@@ -1472,7 +1475,8 @@ BEGIN
     LEFT JOIN dbo.INV_WorkOrder wo ON wo.WorkOrderID = r.WorkOrderID
     LEFT JOIN dbo.User_Setup u ON u.ID = r.CreatedBy
     LEFT JOIN dbo.User_Setup a ON a.ID = r.ApprovedBy
-    WHERE (@FromDate IS NULL OR r.ReqDate >= @FromDate)
+    WHERE r.ReqNo LIKE 'MR-%'
+      AND (@FromDate IS NULL OR r.ReqDate >= @FromDate)
       AND (@ToDate IS NULL OR r.ReqDate < DATEADD(DAY,1,@ToDate))
       AND (@Status IS NULL OR @Status = '' OR r.Status = @Status)
       AND (@WarehouseID IS NULL OR @WarehouseID = 0 OR r.WarehouseID = @WarehouseID)
@@ -1510,7 +1514,8 @@ BEGIN
         ELSE
         BEGIN
             DECLARE @st varchar(50);
-            SELECT @st = Status FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID;
+            -- a purchase requisition (REQ-...) must never be edited from here (its lines may be on a PO)
+            SELECT @st = Status FROM dbo.Requisition WITH (UPDLOCK) WHERE ID = @ReqID AND ReqNo LIKE 'MR-%';
             IF @st IS NULL THROW 50001, 'Requisition not found.', 1;
             IF @st NOT IN ('Pending','Rejected') THROW 50001, 'Only Pending or Rejected requisition can be edited.', 1;
             UPDATE dbo.Requisition SET ReqDate=@ReqDate, WarehouseID=@WarehouseID, Remarks=@Remarks, WorkOrderID=@WorkOrderID,
@@ -2192,6 +2197,9 @@ BEGIN
     WHERE
 
         R.ReqDate >= @FromDate
+
+        -- purchase requisition report: material requisitions (MR-) belong to the store
+        AND ISNULL(R.ReqNo, '') NOT LIKE 'MR-%'
 
         AND
 

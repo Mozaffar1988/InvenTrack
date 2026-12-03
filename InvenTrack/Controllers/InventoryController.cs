@@ -346,7 +346,8 @@ namespace InvenTrack.Controllers
                                  LEFT JOIN INV_WorkOrder wo ON wo.WorkOrderID=r.WorkOrderID
                                  LEFT JOIN User_Setup u ON u.ID=r.CreatedBy
                                  LEFT JOIN User_Setup a ON a.ID=r.ApprovedBy
-                                 WHERE (@f IS NULL OR r.ReqDate >= @f) AND (@t IS NULL OR r.ReqDate < DATEADD(DAY,1,@t))
+                                 WHERE r.ReqNo LIKE 'MR-%'   -- purchase requisitions (REQ-) are not store requisitions
+                                   AND (@f IS NULL OR r.ReqDate >= @f) AND (@t IS NULL OR r.ReqDate < DATEADD(DAY,1,@t))
                                    AND (@s = '' OR r.Status = @s) AND (@w IS NULL OR r.WarehouseID = @w)
                                  ORDER BY r.ID DESC",
                     P("@f", D(from)), P("@t", D(to)), P("@s", status ?? ""), P("@w", I(warehouse)));
@@ -375,7 +376,7 @@ namespace InvenTrack.Controllers
             {
                 var h = Query(@"SELECT r.*, u.FullName AS CreatorName, a.FullName AS ApproverName
                                 FROM Requisition r LEFT JOIN User_Setup u ON u.ID=r.CreatedBy LEFT JOIN User_Setup a ON a.ID=r.ApprovedBy
-                                WHERE r.ID=@id", P("@id", id));
+                                WHERE r.ID=@id AND r.ReqNo LIKE 'MR-%'", P("@id", id));
                 if (h.Rows.Count == 0) return HttpNotFound();
                 var r = h.Rows[0];
                 no = S(r, "ReqNo"); status = S(r, "Status"); dt = DS(r["ReqDate"]); wh = S(r, "WarehouseID"); wo = S(r, "WorkOrderID"); rem = S(r, "Remarks");
@@ -423,7 +424,7 @@ namespace InvenTrack.Controllers
             {
                 Query("EXEC USP_INV_MR_Approve @ReqID=@r, @Action=@a, @UserID=@u, @Remarks=@m",
                     P("@r", id), P("@a", action), P("@u", UserID), P("@m", remarks));
-                return JOk("Requisition " + action.ToLower() + ".", id, Url.Action("MR", new { id = id }));
+                return JOk("Requisition " + (action ?? "").ToLower() + ".", id, Url.Action("MR", new { id = id }));
             }
             catch (Exception ex) { return JFail(ex); }
         }
@@ -431,7 +432,7 @@ namespace InvenTrack.Controllers
         [HttpGet]
         public JsonResult MRLines(long id)
         {
-            var h = Query("SELECT WarehouseID, WorkOrderID, Status FROM Requisition WHERE ID=@id", P("@id", id));
+            var h = Query("SELECT WarehouseID, WorkOrderID, Status FROM Requisition WHERE ID=@id AND ReqNo LIKE 'MR-%'", P("@id", id));
             if (h.Rows.Count == 0) return Json(new { ok = false, message = "Requisition not found." }, JsonRequestBehavior.AllowGet);
             int wh = h.Rows[0]["WarehouseID"] == DBNull.Value ? 0 : Convert.ToInt32(h.Rows[0]["WarehouseID"]);
             var dt = Query(@"SELECT d.ID AS RefID, d.ItemID, i.ItemCode + ' - ' + i.ItemName AS ItemName, ISNULL(u.UnitName,'') AS UnitName,
@@ -520,7 +521,7 @@ namespace InvenTrack.Controllers
             };
             string no = "(auto)", dt = DateTime.Today.ToString("yyyy-MM-dd"), wh = "", wo = "", rq = req.HasValue ? req.Value.ToString() : "", to = "", rem = "";
             var reqOpts = Opts(@"SELECT r.ID, r.ReqNo + ' - ' + ISNULL(w.WarehouseName,'') AS Txt FROM Requisition r LEFT JOIN Warehouse_Setup w ON w.ID=r.WarehouseID
-                                 WHERE r.Status IN ('Approved','Partially Issued') ORDER BY r.ID DESC", "ID", "Txt");
+                                 WHERE r.Status IN ('Approved','Partially Issued') AND r.ReqNo LIKE 'MR-%' ORDER BY r.ID DESC", "ID", "Txt");
             if (id > 0)
             {
                 var h = Query("SELECT * FROM INV_StockIssue WHERE IssueID=@id", P("@id", id));

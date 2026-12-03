@@ -12,6 +12,18 @@ namespace InvenTrack.Controllers.CoreSetup
 {
     public class UserSetupController : BaseController
     {
+        protected override void OnActionExecuting(ActionExecutingContext filterContext)
+        {
+            base.OnActionExecuting(filterContext);
+
+            // Creating users (and their passwords) is an Administrator task;
+            // BaseController already redirected anonymous users.
+            if (filterContext.Result == null && !IsAdmin)
+            {
+                TempData["CompanySettingsDenied"] = "Only an Administrator can manage users.";
+                filterContext.Result = RedirectToAction("DashboardV1", "Home");
+            }
+        }
 
         #region CREATE
 
@@ -62,7 +74,8 @@ namespace InvenTrack.Controllers.CoreSetup
 
                 LoadDropDown(model);
 
-                return View(model);
+                // the view is not in the default Views/UserSetup folder
+                return View("~/Views/CoreSetup/UserSetup/Create.cshtml", model);
             }
         }
 
@@ -93,6 +106,8 @@ namespace InvenTrack.Controllers.CoreSetup
                     Status,
                     CompanyID,
                     Login,
+                    IsBlocked,
+                    UserLanguageID,
                     FullName,
                     BusinessID,
                     EmailAddress,
@@ -109,7 +124,9 @@ namespace InvenTrack.Controllers.CoreSetup
                         @DomainID,
                         @Status,
                         @CompanyID,
-                        1,
+                        @Login,
+                        @IsBlocked,
+                        @UserLanguageID,
                         @FullName,
                         @BusinessID,
                         @EmailAddress,
@@ -135,6 +152,16 @@ namespace InvenTrack.Controllers.CoreSetup
 
                 cmd.Parameters.AddWithValue("@CompanyID",
                     user.CompanyID ?? (object)DBNull.Value);
+
+                // the "Login" and "Blocked" check boxes on the form were ignored before
+                cmd.Parameters.AddWithValue("@Login",
+                    user.Login);
+
+                cmd.Parameters.AddWithValue("@IsBlocked",
+                    user.IsBlocked);
+
+                cmd.Parameters.AddWithValue("@UserLanguageID",
+                    user.UserLanguageID ?? (object)DBNull.Value);
 
                 cmd.Parameters.AddWithValue("@FullName",
                     user.FullName ?? (object)DBNull.Value);

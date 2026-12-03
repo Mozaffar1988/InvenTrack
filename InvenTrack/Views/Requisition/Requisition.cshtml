@@ -101,7 +101,8 @@
                 <th width="40%">Item</th>
                 <th width="20%">Unit</th>
                 <th width="20%">Quantity</th>
-                <th width="20%">Remarks</th>
+                <th width="15%">Remarks</th>
+                <th width="5%"></th>
             </tr>
 
         </thead>
@@ -132,31 +133,33 @@
 
 <script>
 
-    var rowIndex = 0;
+    var reqItems = @Html.Raw(Json.Encode(Model.Items));
 
-    function addRow()
+    var reqUnits = @Html.Raw(Json.Encode(Model.Units));
+
+    // rows posted back after a validation error, so the user does not lose them
+    var postedRows = @Html.Raw(Json.Encode(Model.RequisitionCreationDetailsList ?? new System.Collections.Generic.List<InvenTrack.Models.RequisitionDetail>()));
+
+    // item / unit names come from the database: escape them before building HTML
+    function esc(s)
     {
-        var items =
-            '@Html.Raw(Json.Encode(Model.Items))';
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
-        var units =
-            '@Html.Raw(Json.Encode(Model.Units))';
+    function options(list, selected)
+    {
+        return list.map(x =>
+            `<option value="${esc(x.Value)}" ${String(x.Value) === String(selected) ? 'selected' : ''}>
+                ${esc(x.Text)}
+            </option>`
+        ).join('');
+    }
 
-        var itemHtml =
-            JSON.parse(items)
-            .map(x =>
-                `<option value="${x.Value}">
-                    ${x.Text}
-                </option>`
-            ).join('');
-
-        var unitHtml =
-            JSON.parse(units)
-            .map(x =>
-                `<option value="${x.Value}">
-                    ${x.Text}
-                </option>`
-            ).join('');
+    function addRow(data)
+    {
+        data = data || {};
 
         var row = `
 
@@ -164,15 +167,14 @@
 
             <td>
 
-                <select
-                    name="RequisitionCreationDetailsList[${rowIndex}].ItemID"
+                <select data-field="ItemID"
                     class="form-control">
 
                     <option value="">
                         Select Item
                     </option>
 
-                    ${itemHtml}
+                    ${options(reqItems, data.ItemID)}
 
                 </select>
 
@@ -180,11 +182,10 @@
 
             <td>
 
-                <select
-                    name="RequisitionCreationDetailsList[${rowIndex}].UnitID"
+                <select data-field="UnitID"
                     class="form-control">
 
-                    ${unitHtml}
+                    ${options(reqUnits, data.UnitID)}
 
                 </select>
 
@@ -196,7 +197,11 @@
 
                     step="0.01"
 
-                    name="RequisitionCreationDetailsList[${rowIndex}].Quantity"
+                    min="0.01"
+
+                    data-field="Quantity"
+
+                    value="${data.Quantity ? esc(data.Quantity) : ''}"
 
                     class="form-control" />
 
@@ -206,9 +211,23 @@
 
                 <input type="text"
 
-                    name="RequisitionCreationDetailsList[${rowIndex}].Remarks"
+                    data-field="Remarks"
+
+                    value="${esc(data.Remarks)}"
 
                     class="form-control" />
+
+            </td>
+
+            <td>
+
+                <button type="button"
+                    class="btn btn-danger btn-sm"
+                    onclick="removeRow(this)">
+
+                    Remove
+
+                </button>
 
             </td>
 
@@ -217,7 +236,40 @@
         $("#detailsTableBody")
             .append(row);
 
-        rowIndex++;
+        renumberRows();
     }
+
+    function removeRow(btn)
+    {
+        $(btn).closest('tr').remove();
+
+        renumberRows();
+    }
+
+    // MVC binds a list only while the indexes are 0,1,2,... without gaps,
+    // so the names are rebuilt after every add / remove
+    function renumberRows()
+    {
+        $("#detailsTableBody tr").each(function (i)
+        {
+            $(this).find('[data-field]').each(function ()
+            {
+                $(this).attr('name',
+                    'RequisitionCreationDetailsList[' + i + '].' + $(this).data('field'));
+            });
+        });
+    }
+
+    $(function ()
+    {
+        if (postedRows.length > 0)
+        {
+            postedRows.forEach(function (r) { addRow(r); });
+        }
+        else
+        {
+            addRow();
+        }
+    });
 
 </script>

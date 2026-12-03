@@ -68,6 +68,8 @@ Demo logins (from `DB_Scripts/03_sample_data.sql`): `admin` / `Admin@123`,
   (cached in `HttpRuntime.Cache`; `Save()` refreshes it). Printed documents and
   reports use the shared partial `Views/Shared/_PrintHeader.cshtml`
   (`new ViewDataDictionary { { "PrintOnly", true } }` for on-screen pages).
+- User Setup (`UserSetupController`) is Administrator-only too (same `OnActionExecuting` check).
+  Inventory MR screens and procedures only accept `ReqNo LIKE 'MR-%'`.
 - Company Settings page (`CompanySettingsController`) is Administrator-only
   (`BaseController.IsAdmin`, from `Session["RoleName"]`). Logos go to
   `Content/uploads/` (PNG/JPG/GIF, max 2 MB, validated as real images); that
